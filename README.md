@@ -2,7 +2,7 @@
 
 A trip companion for a small group of friends and family: plan a trip together, use it on the road with no signal, and look back on it afterwards.
 
-Open it at **https://pretzelgamingau.github.io/yonder/** and add it to your home screen.
+Open it at **https://goyonder.page/** and add it to your home screen.
 
 ## How it fits together
 
