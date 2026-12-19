@@ -28,16 +28,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - id: auth
-        uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_RULES_KEY }}
-          token_format: access_token
+      - uses: google-github-actions/setup-gcloud@v2
       - name: Publish firestore.rules
-        env:
-          TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
           set -euo pipefail
+          TOKEN=$(gcloud auth print-access-token)
+          echo "::add-mask::$TOKEN"
           P=projects/yonder-b82f5
           API=https://firebaserules.googleapis.com/v1
           BODY=$(jq -n --rawfile src firestore.rules '{source:{files:[{name:"firestore.rules",content:$src}]}}')
