@@ -36,6 +36,22 @@ Open `inbox.html` on the site and sign in with Google. The first time, the page 
 - **Messages**: what people send from Ideas & help.
 - **Guests**: make a guest code for each person and copy the invite (a link that fills the code in). The card shows which phones have used it. Switch a code off to lock that person out, remove a single phone, or delete the code. Your own phone needs a code too.
 
+## Automatic updates
+
+Two GitHub Actions publish changes when they reach `main`, so nothing has to be pasted by hand:
+
+- **Publish database rules** (`.github/workflows/rules.yml`): when `firestore.rules` changes, runs every check in `tests/rules.test.cjs` on a test database, then publishes the rules only if all pass.
+- **Deploy AI relay** (`.github/workflows/relay.yml`): when `relay/worker.js` changes, deploys it to Cloudflare. The Claude key and the daily allowance settings stay as they are in Cloudflare.
+
+Both can also be run by hand from the repository's Actions tab. They need, under Settings, Secrets and variables, Actions:
+
+| Name | Kind | What it is |
+| --- | --- | --- |
+| `FIREBASE_RULES_KEY` | secret | A Google Cloud service account key (JSON) whose only role is Firebase Rules Admin |
+| `CLOUDFLARE_API_TOKEN` | secret | A Cloudflare API token made from the "Edit Cloudflare Workers" template |
+| `CLOUDFLARE_ACCOUNT_ID` | variable | The Cloudflare account ID |
+| `CAPS_KV_ID` | variable | The ID of the `yonder-ai-caps` KV namespace |
+
 ## Building and testing
 
 ```bash
