@@ -1,0 +1,58 @@
+rules_version = '2';
+
+// Yonder database rules. Paste this whole file into
+// Firebase console -> Firestore Database -> Rules, then click Publish.
+//
+// t/<invite code>/...  a shared trip. Anyone signed in who knows the invite code can open
+//                      and edit it; nobody can list trips, so the code is the key.
+// f/<family code>      the read-only family page. Anyone with the link can read it; only
+//                      phones that have joined the trip can change it.
+// data/users/<id>/...  private to one phone's sign-in.
+// Everything else is closed.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function okCode(c) { return c.matches('^[A-Za-z0-9_-]{6,64}$'); }
+    function okBlob(d) {
+      return d.keys().hasOnly(['j', 'at'])
+        && d.j is string && d.j.size() < 900000
+        && (!('at' in d) || d.at is number);
+    }
+
+    // Shared trip parts (p), their backup (b) and short-lived locks (l).
+    match /t/{code}/{part}/{doc} {
+      allow get, list: if signedIn() && okCode(code) && part in ['p', 'b', 'l', 'm'];
+      allow create, update: if signedIn() && okCode(code) && part in ['p', 'b', 'l']
+        && okBlob(request.resource.data);
+      allow delete: if signedIn() && okCode(code) && part in ['p', 'b', 'l'];
+    }
+
+    // Who has joined a trip: each phone may only add or remove itself.
+    match /t/{code}/m/{uid} {
+      allow create, update: if signedIn() && okCode(code) && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at']);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Family page.
+    match /f/{fam} {
+      function okFam(d) {
+        return d.keys().hasOnly(['j', 'at', 'w'])
+          && d.j is string && d.j.size() < 900000
+          && d.w is list && d.w.size() <= 40
+          && request.auth.uid in d.w;
+      }
+      allow get: if okCode(fam);
+      allow create: if signedIn() && okCode(fam) && okFam(request.resource.data);
+      allow update: if signedIn() && request.auth.uid in resource.data.w && okFam(request.resource.data);
+      allow delete: if signedIn() && request.auth.uid in resource.data.w;
+    }
+
+    // Private to one phone.
+    match /data/users/{uid}/{doc} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}

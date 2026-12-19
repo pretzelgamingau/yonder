@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Build the web version of Yonder.
+
+src/app.html  the app, exactly as it runs on claude.ai
+src/web.js    supplies window.claude.use() with Firebase behind it
+-> index.html the page GitHub Pages serves
+
+Each change below must match the app exactly the stated number of times,
+so a change to the app that breaks one stops the build instead of slipping through.
+"""
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+app = (ROOT / 'src' / 'app.html').read_text(encoding='utf-8')
+web = (ROOT / 'src' / 'web.js').read_text(encoding='utf-8')
+
+CHANGES = [
+    # Links the app makes (family pages, trip copies) point at this site.
+    ("const APP_URL='https://claude.ai/artifact/1k6roeStoRCpvLXBTmUffJ';",
+     "const APP_URL=window.YONDER_WEB?location.origin+location.pathname:'https://claude.ai/artifact/1k6roeStoRCpvLXBTmUffJ';", 1),
+
+    # The family page records which phones may change it (see firestore.rules).
+    ("const k=JSON.stringify(Object.assign({},d,{at:0}));if(!force&&k===this.famLast)return;this.famLast=k;"
+     "this.db.collection('f').doc(fam).set({j:JSON.stringify(d),at:Date.now()})",
+     "const w=[...new Set([this.uid].concat(this.members||[]))].filter(x=>typeof x==='string'&&x).slice(0,40);"
+     "const k=JSON.stringify(Object.assign({},d,{at:0}))+w.join();if(!force&&k===this.famLast)return;this.famLast=k;"
+     "this.db.collection('f').doc(fam).set({j:JSON.stringify(d),at:Date.now(),w})", 1),
+
+    # Wording: on this site nobody needs a Claude account.
+    ("Private to you and kept in your Claude account, so it is there on a new phone: ",
+     "Private to you and saved for this phone: ", 1),
+    ("No Claude account? Ask for a copy of the trip instead, then open it here.",
+     "Were you sent a copy of a trip instead of a code? Open it here.", 1),
+    ("Claude answering inside Yonder needs a Claude account. Without one, any AI assistant can answer instead, "
+     "such as ChatGPT, Gemini, Copilot, Meta AI or Claude. It takes about a minute.",
+     "AI built into Yonder is coming soon. Until then, any AI assistant can answer, "
+     "such as ChatGPT, Gemini, Copilot, Meta AI or Claude. It takes about a minute.", 1),
+    ('<div class="card"><div class="eyebrow">Without a Claude account</div>',
+     '<div class="card"><div class="eyebrow">Trip copies</div>', 1),
+    ("Send the whole trip to someone who has no Claude account. They open it on their own phone with no sign-in.",
+     "Send the whole trip as a copy, for someone who only needs to look. They open it on their own phone.", 1),
+    ('<button class="btn sm ghost" data-a="noacct">What works without an account</button>', '', 1),
+    ("An invite code connects to the live shared trip, which is kept on Claude. That needs a Claude account, signed in.",
+     "An invite code connects to the live shared trip, which needs an internet connection. Try again when you are online.", 1),
+    ('<div class="eyebrow">No account? Ask for a copy</div>', '<div class="eyebrow">Offline? Ask for a copy</div>', 1),
+    ("I do not have a Claude account, so the invite code does not work for me.",
+     "The invite code is not working for me.", 1),
+    ("'Invite codes need a Claude account'", "'Invite codes need a connection'", 2),
+
+    # Inviting people: no claude.ai sharing step on this site.
+    ("<li><b>Give them edit access.</b> Open this app on claude.ai, use its <b>Share</b> option and invite each person "
+     "by email with permission to edit. Ticking things off counts as editing, so everyone who ticks needs this.</li>", '', 1),
+    ("<li><b>They open the link</b> and sign in to Claude (a free account works). If the trip does not open by itself,",
+     "<li><b>They open the link.</b> If the trip does not open by itself,", 1),
+    (r"\n\nSign in to Claude if it asks (a free account works). If the trip does not open by itself,",
+     r"\n\nIf the trip does not open by itself,", 1),
+    ("Family signed in to Claude see your changes straight away. Others see the plan as it was when you copied the link.",
+     "Family see your changes straight away while they are online.", 1),
+    ("Then it opens with one tap, like an app. Use the browser you are signed in to Claude with.",
+     "Then it opens with one tap, like an app, and works with no signal.", 1),
+    ("'Joining a trip needs the app open on claude.ai while signed in'",
+     "'Joining a trip needs an internet connection'", 1),
+
+    # An invite link opened in a tab where Yonder is already open joins too.
+    ("window.addEventListener('hashchange',()=>{if(famParse())famBoot();else cpBoot()});",
+     "window.addEventListener('hashchange',()=>{const jm=/^#join-([a-z0-9-]{20,40})$/i.exec(location.hash||'');"
+     "if(jm){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}joinTrip(jm[1]);return}"
+     "if(famParse())famBoot();else cpBoot()});", 1),
+
+    # Once an invite link has done its job, clear it so the join box does not show a trip already joined.
+    ("if(K.joinPrefill&&S.db&&!H.trips.some(t=>t.code===K.joinPrefill)){const c=K.joinPrefill;K.joinPrefill='';joinTrip(c)}",
+     "if(K.joinPrefill){const c=K.joinPrefill,have=H.trips.some(t=>t.code===c);"
+     "if(S.db&&!have){K.joinPrefill='';joinTrip(c)}else if(have){K.joinPrefill='';render()}"
+     "if(S.db||have){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}", 1),
+
+    # Messages shown only if AI is unavailable (the copy-and-paste route normally takes over).
+    ("which works when the page is open on claude.ai and you are signed in.",
+     "which is not available here yet.", 5),
+    ("Trip ideas need Claude, which works when this page is open on claude.ai and you are signed in.",
+     "Trip ideas need AI, which is not available here yet.", 1),
+    ("Planning with Claude needs this page open on claude.ai while signed in.",
+     "Planning with AI is not available here yet.", 1),
+    ("Suggestions need this page open on claude.ai while signed in.",
+     "Suggestions are not available here yet.", 1),
+]
+
+out = app
+bad = []
+for old, new, n in CHANGES:
+    got = out.count(old)
+    if got != n:
+        bad.append(f'expected {n}, found {got}: {old[:80]}')
+        continue
+    out = out.replace(old, new)
+if bad:
+    sys.exit('Build stopped. The app changed where the web build edits it:\n  ' + '\n  '.join(bad))
+
+if out.count('<script>') != 1:
+    sys.exit('Build stopped: expected exactly one <script> in the app.')
+
+HEAD = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Yonder</title>
+<meta name="description" content="A trip companion for a small group of friends and family.">
+<meta name="theme-color" content="#2c6a50">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yonder">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<script>
+''' + web + '''</script>
+</head><body>
+'''
+
+page = HEAD + out + '\n</body></html>\n'
+(ROOT / 'index.html').write_text(page, encoding='utf-8')
+print(f'index.html written, {len(page.encode()):,} bytes')
