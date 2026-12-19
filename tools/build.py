@@ -113,8 +113,8 @@ if out.count('<script>') != 1 or out.count('</script>') != 1:
     sys.exit('Build stopped: expected exactly one <script> in the app.')
 
 # Web-only additions run at the end of the app's own script, where they can reach its parts.
-ideas = (ROOT / 'src' / 'ideas.js').read_text(encoding='utf-8')
-out = out.replace('</script>', '\n' + ideas + '</script>')
+extra = ''.join('\n' + (ROOT / 'src' / f).read_text(encoding='utf-8') for f in ('ideas.js', 'gate.js'))
+out = out.replace('</script>', extra + '</script>')
 
 VER = datetime.date.today().isoformat()
 web = web.replace("window.YONDER_WEB = true;", "window.YONDER_WEB = true;\n  window.YONDER_VER = 'web " + VER + "';", 1)

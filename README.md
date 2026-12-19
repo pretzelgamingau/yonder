@@ -11,7 +11,8 @@ Open it at **https://pretzelgamingau.github.io/yonder/** and add it to your home
 | `src/app.html` | The app itself. The same file also runs on claude.ai. |
 | `src/web.js` | Lets the app run on this site: shared trips and sign-in come from Firebase instead of claude.ai. |
 | `src/ideas.js` | The Ideas & help form: a message to the person who makes Yonder. Web only. |
-| `inbox.html` | The private inbox where those messages arrive. |
+| `src/gate.js` | The invite-only welcome page, shown to phones without a guest code. Web only. |
+| `inbox.html` | The private dashboard: Ideas & help messages, and the guest codes that let people in. |
 | `tools/build.py` | Combines them into `index.html`, rewording the few places that mention claude.ai. |
 | `index.html` | The page GitHub Pages serves. Built; don't edit by hand. |
 | `firestore.rules` | Who can read and change what in the database. |
@@ -24,11 +25,16 @@ Open it at **https://pretzelgamingau.github.io/yonder/** and add it to your home
 - A shared trip opens only with its invite code. Nobody can list trips.
 - Family pages can be read by anyone with the link, and changed only by phones on the trip.
 - Ideas & help messages carry only what the person types, an optional reply contact and the kind of device. Only accounts listed in the `admins` collection can read them, and that list can only be changed in the Firebase console.
+- While Yonder is invite-only, trips, a phone's own data, family-page changes, Ideas & help and AI help all need a phone whose guest code is still on. The database rules and the AI relay check this, not only the welcome page. Family pages stay open to read.
+- Guest codes and the list of phones that used them can only be seen by accounts in `admins`.
 - Nothing personal lives in this repository. Trip data stays in the database and on people's phones.
 
-## The inbox
+## The dashboard
 
 Open `inbox.html` on the site and sign in with Google. The first time, the page shows an ID: add it as a document in a Firestore collection named `admins` (any field will do), then reload.
+
+- **Messages**: what people send from Ideas & help.
+- **Guests**: make a guest code for each person and copy the invite (a link that fills the code in). The card shows which phones have used it. Switch a code off to lock that person out, remove a single phone, or delete the code. Your own phone needs a code too.
 
 ## Building and testing
 

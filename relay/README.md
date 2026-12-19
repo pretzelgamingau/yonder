@@ -20,6 +20,8 @@ With the defaults, the most a full day can cost is roughly one US dollar.
 
 ## Endpoints
 
+Phones without a guest code that is still on get `403 not_invited` (see the dashboard's Guests tab).
+
 - `GET /status` with a Firebase ID token: how many requests this phone has left today.
 - `POST /ai` with a Firebase ID token and `{ code?, messages, system?, maxTokens?, webSearch?, stream?, effort?, images? }`.
   `images` is at most one `{ mediaType, data }` (JPEG, PNG or WebP, base64).

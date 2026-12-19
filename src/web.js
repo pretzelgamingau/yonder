@@ -249,12 +249,77 @@
     return Promise.resolve({ webSearch: true, images: { maxCount: 1, maxInputBytes: 5e6, mediaTypes: ['image/jpeg', 'image/png', 'image/webp'] } });
   };
 
+  /* ---------- invite-only ----------
+     While Yonder is invite-only, a phone needs a guest code from the owner (made on inbox.html).
+     The database rules and the AI relay refuse phones without one; this part only decides
+     whether to show the welcome page. A phone that got in before remembers it, so the app opens
+     straight away (and offline); it is checked again in the background. Family links stay open. */
+  var GKEY = 'yonder.guest';
+  function flag(on) {
+    try { if (on === undefined) return localStorage.getItem(GKEY) === '1'; if (on) localStorage.setItem(GKEY, '1'); else localStorage.removeItem(GKEY); }
+    catch (e) { return false; }
+  }
+  function famLink() { return /^#family-/.test(location.hash || ''); }
+  var gate = { state: flag() ? 'in' : 'checking', offline: false, checked: false }, waiting = [];
+  function gateSet(st) {
+    gate.state = st;
+    flag(st === 'in');
+    if (st === 'in') waiting.splice(0).forEach(function (f) { f(); });
+    try { window.dispatchEvent(new Event('yonder-gate')); } catch (e) {}
+  }
+  function admitted() {
+    return gate.state === 'in' || famLink() ? Promise.resolve() : new Promise(function (res) { waiting.push(res); });
+  }
+  /* Reading a spot that only guests may read says whether this phone is in. */
+  function probe() {
+    return start().then(function (c) {
+      return c.F.getDocFromServer(c.F.doc(c.fs, 'data/users/' + c.uid + '/gate')).then(function () { return 'in'; }, function (e) {
+        if (e && e.code === 'permission-denied') return 'out';
+        throw e;
+      });
+    });
+  }
+  function gateCheck() {
+    if (gate.checked || famLink()) return;
+    gate.checked = true;
+    within(probe(), 15000).then(function (r) {
+      if (!r) throw { code: 'timeout' };
+      gate.offline = false;
+      if (r !== gate.state) gateSet(r);
+    }).catch(function () {
+      gate.checked = false;
+      if (gate.state === 'checking') { gate.offline = true; gateSet('out'); }
+    });
+  }
+  function normCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  window.YONDER_GATE = {
+    ok: function () { return gate.state === 'in' || famLink(); },
+    state: function () { return gate.state; },
+    offline: function () { return gate.offline; },
+    norm: normCode,
+    redeem: function (code) {
+      var c = normCode(code);
+      if (!/^[A-HJKMNP-Z2-9]{8}$/.test(c)) return Promise.reject({ code: 'bad' });
+      if (!navigator.onLine) return Promise.reject({ code: 'offline' });
+      return within(start().then(function (x) {
+        return x.F.setDoc(x.F.doc(x.fs, 'guests/' + x.uid), { code: c, at: x.F.serverTimestamp(), dev: device() }).then(function () { return true; });
+      }), 15000).then(function (r) {
+        if (!r) throw { code: 'timeout' };
+        gate.offline = false;
+        gateSet('in');
+        return true;
+      }, function (e) { throw { code: e && e.code === 'permission-denied' ? 'bad' : (e && e.code) || 'error' }; });
+    }
+  };
+  gateCheck();
+  window.addEventListener('hashchange', gateCheck);
+
   var cache = {};
   function use(name) {
     if (cache[name]) return cache[name];
     var p;
-    if (name === 'db') p = within(start().then(dbApi), 15000).catch(function () { return null; });
-    else if (name === 'user') p = within(start().then(userApi), 15000).catch(function () { return null; });
+    if (name === 'db') p = admitted().then(function () { return within(start().then(dbApi), 15000); }).catch(function () { return null; });
+    else if (name === 'user') p = admitted().then(function () { return within(start().then(userApi), 15000); }).catch(function () { return null; });
     else if (name === 'downloads') p = Promise.resolve(downloads);
     else if (name === 'sample') p = Promise.resolve(sample);
     else p = Promise.resolve(null);

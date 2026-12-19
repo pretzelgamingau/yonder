@@ -3,9 +3,10 @@
    The Claude key lives only here, as the secret ANTHROPIC_API_KEY. Phones never see it.
    Before anything reaches Claude, each request must:
      1. carry a real Yonder sign-in (a Firebase ID token, checked against Google's keys),
-     2. come from a phone that has joined a trip that exists (or, with a smaller allowance, from a phone
+     2. come from a phone the owner has let in with a guest code (while Yonder is invite-only),
+     3. come from a phone that has joined a trip that exists (or, with a smaller allowance, from a phone
         still choosing where to go),
-     3. fit within that phone's daily allowance and the overall daily allowance.
+     4. fit within that phone's daily allowance and the overall daily allowance.
    Every request uses Claude Haiku 5.5 with a capped answer length, whatever the phone asks for.
 
    Settings (Cloudflare: Worker > Settings > Variables and Secrets):
@@ -21,6 +22,7 @@ const MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 8192;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ORIGINS = ['https://goyonder.page', 'https://www.goyonder.page', 'https://pretzelgamingau.github.io'];
+const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 
 export default {
@@ -87,10 +89,20 @@ async function signedIn(req) {
   return { uid: body.sub, token };
 }
 
-/* ---------- 2. on a trip ---------- */
-async function onTrip(code, who) {
+/* ---------- 2. let in ----------
+   Asks the database, as this phone, for a spot that the rules open only to phones with a guest code
+   that is still on. "Not found" means the phone may read it, so it is in; "not allowed" means it is not. */
+async function letIn(env, who) {
+  const r = await fetch(`${env.FIRESTORE_URL || FIRESTORE}/data/users/${who.uid}/gate`, { headers: { Authorization: 'Bearer ' + who.token } });
+  if (r.status === 200 || r.status === 404) return;
+  if (r.status === 403) throw new Refusal(403, 'not_invited', 'Yonder is invite-only for now. Ask the person who invited you for a guest code.');
+  throw new Refusal(503, 'check_unavailable', 'Could not check this phone. Try again shortly.');
+}
+
+/* ---------- 3. on a trip ---------- */
+async function onTrip(env, code, who) {
   if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{6,64}$/.test(code)) throw new Refusal(403, 'no_trip', 'AI help works inside a shared trip.');
-  const base = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/t/${code}`;
+  const base = `${env.FIRESTORE_URL || FIRESTORE}/t/${code}`;
   const h = { Authorization: 'Bearer ' + who.token };
   const [m, t] = await Promise.all([fetch(`${base}/m/${who.uid}?mask.fieldPaths=at`, { headers: h }), fetch(`${base}/p/trip?mask.fieldPaths=at`, { headers: h })]);
   if (m.status === 200 && t.status === 200) return;
@@ -98,7 +110,7 @@ async function onTrip(code, who) {
   throw new Refusal(503, 'check_unavailable', 'Could not check the trip. Try again shortly.');
 }
 
-/* ---------- 3. daily allowances ---------- */
+/* ---------- 4. daily allowances ---------- */
 function day() { return new Date().toISOString().slice(0, 10); }
 function limits(env) {
   return { phone: +(env.PHONE_DAILY || 40), all: +(env.ALL_DAILY || 300), search: +(env.SEARCH_WEIGHT || 5), notrip: +(env.NOTRIP_DAILY || 10) };
@@ -154,7 +166,10 @@ async function ai(req, env, cors) {
   let raw; try { raw = await req.json(); } catch (e) { throw new Refusal(400, 'bad_request', 'Bad request.'); }
   const b = checkBody(raw);
   const hasTrip = raw.code != null && raw.code !== '';
-  if (hasTrip) await onTrip(raw.code, who);
+  const trip = hasTrip ? onTrip(env, raw.code, who) : null;
+  if (trip) trip.catch(() => {});
+  await letIn(env, who);
+  if (trip) await trip;
   const L = limits(env), w = b.search ? L.search : 1, c = await counts(env, who.uid);
   if (!hasTrip && c.phone + w > Math.min(L.phone, L.notrip)) throw new Refusal(429, 'phone_used', 'You have used today\'s AI help for choosing a trip. Join or plan a trip for more, or come back tomorrow.');
   if (c.all + w > L.all) throw new Refusal(429, 'all_used', 'AI help has been used a lot today. It will be back tomorrow.');
