@@ -3,7 +3,8 @@
    The Claude key lives only here, as the secret ANTHROPIC_API_KEY. Phones never see it.
    Before anything reaches Claude, each request must:
      1. carry a real Yonder sign-in (a Firebase ID token, checked against Google's keys),
-     2. come from a phone that has joined a trip that exists,
+     2. come from a phone that has joined a trip that exists (or, with a smaller allowance, from a phone
+        still choosing where to go),
      3. fit within that phone's daily allowance and the overall daily allowance.
    Every request uses Claude Haiku 5.5 with a capped answer length, whatever the phone asks for.
 
@@ -11,12 +12,14 @@
      ANTHROPIC_API_KEY  secret, required
      PHONE_DAILY        requests per phone per day (default 40)
      ALL_DAILY          requests for everyone together per day (default 300)
+     NOTRIP_DAILY       requests per phone per day before it has joined a trip, such as choosing where to go (default 10)
    A request that searches the web counts as SEARCH_WEIGHT requests (default 5), since searches cost more.
    Binding (Worker > Settings > Bindings): a KV namespace bound as CAPS, which keeps the daily counts. */
 
 const PROJECT = 'yonder-b82f5';
 const MODEL = 'claude-haiku-5-5';
-const MAX_TOKENS = 4096;
+const MAX_TOKENS = 8192;
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ORIGINS = ['https://pretzelgamingau.github.io'];
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 
@@ -98,7 +101,7 @@ async function onTrip(code, who) {
 /* ---------- 3. daily allowances ---------- */
 function day() { return new Date().toISOString().slice(0, 10); }
 function limits(env) {
-  return { phone: +(env.PHONE_DAILY || 40), all: +(env.ALL_DAILY || 300), search: +(env.SEARCH_WEIGHT || 5) };
+  return { phone: +(env.PHONE_DAILY || 40), all: +(env.ALL_DAILY || 300), search: +(env.SEARCH_WEIGHT || 5), notrip: +(env.NOTRIP_DAILY || 10) };
 }
 async function counts(env, uid) {
   const d = day();
@@ -130,6 +133,16 @@ function checkBody(b) {
   const system = typeof b.system === 'string' ? b.system : '';
   size += system.length;
   if (size > 80000) throw new Refusal(413, 'too_long', 'That is too much to send at once. Try a shorter question.');
+  let images = [];
+  if (b.images != null) {
+    if (!Array.isArray(b.images) || b.images.length > 1) throw new Refusal(400, 'bad_request', 'Send one picture at a time.');
+    images = b.images.map(i => {
+      if (!i || !IMAGE_TYPES.includes(i.mediaType) || typeof i.data !== 'string' || i.data.length > 7000000 || !/^[A-Za-z0-9+/=]+$/.test(i.data.slice(0, 200)))
+        throw new Refusal(400, 'bad_image', 'That picture could not be used. Try a JPEG or PNG under 5 MB.');
+      return { type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } };
+    });
+  }
+  if (images.length) { const last = clean[clean.length - 1]; last.content = [...images, { type: 'text', text: last.content }]; }
   return { messages: clean, system, search: b.webSearch === true, stream: b.stream === true,
     maxTokens: Math.max(16, Math.min(MAX_TOKENS, Math.floor(+b.maxTokens || 1500))),
     effort: b.effort === 'medium' ? 'medium' : 'low' };
@@ -140,8 +153,10 @@ async function ai(req, env, cors) {
   const who = await signedIn(req);
   let raw; try { raw = await req.json(); } catch (e) { throw new Refusal(400, 'bad_request', 'Bad request.'); }
   const b = checkBody(raw);
-  await onTrip(raw.code, who);
+  const hasTrip = raw.code != null && raw.code !== '';
+  if (hasTrip) await onTrip(raw.code, who);
   const L = limits(env), w = b.search ? L.search : 1, c = await counts(env, who.uid);
+  if (!hasTrip && c.phone + w > Math.min(L.phone, L.notrip)) throw new Refusal(429, 'phone_used', 'You have used today\'s AI help for choosing a trip. Join or plan a trip for more, or come back tomorrow.');
   if (c.all + w > L.all) throw new Refusal(429, 'all_used', 'AI help has been used a lot today. It will be back tomorrow.');
   if (c.phone + w > L.phone) throw new Refusal(429, 'phone_used', 'You have used today\'s AI help on this phone. It will be back tomorrow.');
   await spend(env, who.uid, c, w);

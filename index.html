@@ -57,7 +57,7 @@
       }
       return auth.authStateReady().then(function () {
         return auth.currentUser ? auth.currentUser : Au.signInAnonymously(auth).then(function (r) { return r.user; });
-      }).then(function (u) { return { F: F, fs: fs, uid: u.uid }; });
+      }).then(function (u) { return { F: F, fs: fs, uid: u.uid, auth: auth }; });
     });
     boot.catch(function () { boot = null; });
     return boot;
@@ -135,6 +135,134 @@
     }
   });
 
+  /* ---------- AI help, through Yonder's relay ----------
+     The relay (relay/worker.js) holds the Claude key, checks this phone's sign-in and trip,
+     and keeps a daily allowance. Same shape as claude.ai's sample(): sample(input, opts) gives
+     {text, truncated, sources}; sample.json(input, opts) gives the parsed value. */
+  var RELAY = 'https://yonder-ai.yonder-trips.workers.dev';
+  if (local) { var rm = /[?&]relay=([^&#]+)/.exec(location.search); if (rm) RELAY = decodeURIComponent(rm[1]); }
+  var FALLBACK = ['phone_used', 'all_used', 'no_credit', 'not_set_up'];
+
+  function tripCode() {
+    try { return (typeof H !== 'undefined' && typeof S !== 'undefined' && H.cur && S.on && S.code === H.cur) ? H.cur : ''; }
+    catch (e) { return ''; }
+  }
+  function toMessages(input) {
+    if (typeof input === 'string') return [{ role: 'user', content: input }];
+    if (Array.isArray(input)) return input.map(function (m) { return { role: m && m.role === 'assistant' ? 'assistant' : 'user', content: String((m && m.content) || '') }; });
+    return [{ role: 'user', content: String(input) }];
+  }
+  function blobB64(b) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(String(r.result).split(',')[1] || ''); };
+      r.onerror = function () { rej({ code: 'bad_image', message: 'That picture could not be read.' }); };
+      r.readAsDataURL(b);
+    });
+  }
+  function addSource(list, url, title) {
+    if (typeof url === 'string' && /^https?:\/\//.test(url) && !list.some(function (s) { return s.url === url; })) list.push({ url: url, title: title || url });
+  }
+
+  function relayCall(input, opts, json, code) {
+    opts = opts || {};
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 150000);
+    if (opts.signal) { if (opts.signal.aborted) ctl.abort(); else opts.signal.addEventListener('abort', function () { ctl.abort(); }); }
+    var tier = opts.modelTier || 'default';
+    var body = {
+      code: code, messages: toMessages(input), stream: true, webSearch: opts.webSearch === true,
+      maxTokens: json ? 8192 : tier === 'quick' ? 2000 : 4096, effort: tier === 'complex' ? 'medium' : 'low'
+    };
+    if (json) body.system = 'Reply with only the JSON value that is asked for: no code fences, no words before or after it.';
+    return start().then(function (c) {
+      var img = opts.images && opts.images[0];
+      return Promise.all([c.auth.currentUser.getIdToken(), img ? blobB64(img) : null]).then(function (r) {
+        if (img) body.images = [{ mediaType: img.type, data: r[1] }];
+        return fetch(RELAY + '/ai', {
+          method: 'POST', signal: ctl.signal,
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + r[0] },
+          body: JSON.stringify(body)
+        });
+      });
+    }).then(function (resp) {
+      if (!resp.ok) return resp.json().catch(function () { return {}; }).then(function (e) {
+        throw { code: e.error || 'relay_error', message: e.message || 'AI help could not answer. Try again.', status: resp.status };
+      });
+      return readStream(resp, opts);
+    }).then(function (out) { clearTimeout(timer); return out; }, function (e) {
+      clearTimeout(timer);
+      if (ctl.signal.aborted || (e && e.name === 'AbortError')) throw { code: 'aborted', message: 'stopped' };
+      if (e && e.code) throw e;
+      throw { code: 'network', message: navigator.onLine ? 'AI help could not be reached. Try again.' : 'You are offline. AI help needs a connection.' };
+    });
+  }
+
+  function readStream(resp, opts) {
+    var reader = resp.body.getReader(), dec = new TextDecoder(), buf = '', text = '', stop = null, sources = [], failed = null;
+    function handle(ev) {
+      if (ev.type === 'content_block_start' && ev.content_block) {
+        var b = ev.content_block;
+        if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) b.content.forEach(function (s) { addSource(sources, s.url, s.title); });
+        if (b.type === 'text' && text && !/\s$/.test(text)) text += ' ';
+      } else if (ev.type === 'content_block_delta' && ev.delta) {
+        if (ev.delta.type === 'text_delta') {
+          text += ev.delta.text;
+          if (opts.onText) { try { opts.onText({ text: text, delta: ev.delta.text }); } catch (e) {} }
+        } else if (ev.delta.type === 'citations_delta' && ev.delta.citation) addSource(sources, ev.delta.citation.url, ev.delta.citation.title);
+      } else if (ev.type === 'message_delta' && ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
+      else if (ev.type === 'error') failed = ev.error && /overloaded|rate/i.test(ev.error.type || '') ? { code: 'rate_limited', message: 'AI help is busy. Try again in a minute.' } : { code: 'upstream', message: 'AI help stopped partway. Try again.' };
+    }
+    function pump() {
+      return reader.read().then(function (r) {
+        if (!r.done) buf += dec.decode(r.value, { stream: true });
+        var parts = buf.split('\n\n'); buf = r.done ? '' : parts.pop();
+        parts.forEach(function (chunk) {
+          var data = chunk.split('\n').filter(function (l) { return l.indexOf('data:') === 0; }).map(function (l) { return l.slice(5).trim(); }).join('');
+          if (data) { try { handle(JSON.parse(data)); } catch (e) {} }
+        });
+        return r.done ? null : pump();
+      });
+    }
+    return pump().then(function () {
+      if (failed) throw Object.assign(failed, { text: text });
+      if (stop === 'refusal') throw { code: 'refused', message: 'Claude could not help with that one. Try asking another way.', text: text };
+      return { text: text, truncated: stop === 'max_tokens', sources: sources };
+    });
+  }
+
+  function parseJson(t) {
+    var s = String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+    try { return JSON.parse(s); } catch (e) {}
+    var a = s.search(/[\[{]/), z = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+    if (a >= 0 && z > a) { try { return JSON.parse(s.slice(a, z + 1)); } catch (e) {} }
+    throw { code: 'bad_json', message: 'The answer could not be read. Try again.', text: t };
+  }
+
+  function ask(input, opts, json) {
+    var code = tripCode();
+    var go = function (c) { return relayCall(input, opts, json, c); };
+    return go(code).catch(function (e) {
+      if (e && e.code === 'no_trip' && code) return go('');
+      throw e;
+    }).then(function (r) {
+      return json ? parseJson(r.text) : r;
+    }, function (e) {
+      /* Today's allowance used, or AI paused: let any AI assistant answer instead. */
+      if (e && FALLBACK.indexOf(e.code) >= 0 && typeof ownSample === 'function') {
+        try { if (typeof toast === 'function') toast(e.message); } catch (x) {}
+        var own = ownSample();
+        return json ? own.json(input, opts) : own(input, opts);
+      }
+      if (e && e.code === 'busy') e.code = 'rate_limited';
+      throw e;
+    });
+  }
+  var sample = function (input, opts) { return ask(input, opts, false); };
+  sample.json = function (input, opts) { return ask(input, opts, true); };
+  sample.limits = function () {
+    return Promise.resolve({ webSearch: true, images: { maxCount: 1, maxInputBytes: 5e6, mediaTypes: ['image/jpeg', 'image/png', 'image/webp'] } });
+  };
+
   var cache = {};
   function use(name) {
     if (cache[name]) return cache[name];
@@ -142,6 +270,7 @@
     if (name === 'db') p = within(start().then(dbApi), 15000).catch(function () { return null; });
     else if (name === 'user') p = within(start().then(userApi), 15000).catch(function () { return null; });
     else if (name === 'downloads') p = Promise.resolve(downloads);
+    else if (name === 'sample') p = Promise.resolve(sample);
     else p = Promise.resolve(null);
     cache[name] = p;
     return p;
@@ -1317,7 +1446,7 @@ function vPicker(){let h='<div class="wrap"><header class="top"><span class="dot
 SH.setup=()=>'<p class="muted" style="margin:0">Change the dates, route, travellers or style. Your day plans stay with their city, even if you change the dates, add stops or change nights.</p><button class="btn pri" data-a="reob">Open the trip setup</button><div class="card plain small"><b>'+esc(T().name)+'</b><br>'+esc(fd(T().start))+' to '+esc(fd(endDate()))+' · '+plural(nights(),'night')+'<br>'+esc(G.cities.map(c=>c.name+' ('+c.nights+')').join(' → '))+'<br>'+esc(G.crew.map(c=>c.name).join(', '))+'</div>';
 SH.ai=s=>'<p style="margin:0">'+esc(s.msg||'Working…')+'</p><div class="stream" id="aistream">'+esc(s.stream||'')+'</div>'+(s.done?'<button class="btn pri" data-a="close">Done</button>':'<button class="btn" data-a="aistop">Stop</button>');
 SH.aiplan=()=>'<p style="margin:0">Claude can draft or refresh parts of your plan using your route, dates, interests and must-dos. Days you have already edited are kept, and new stops are added below what is there.</p><div class="stack" style="gap:8px"><button class="btn pri" data-a="ai-run" data-v="days">'+ic('spark')+'Draft day plans for every place</button><button class="btn" data-a="ai-run" data-v="extras">'+ic('chat')+'Phrases, emergency numbers and guide</button><button class="btn" data-a="ai-run" data-v="events">'+ic('season')+'Events and food areas</button><button class="btn" data-a="ai-run" data-v="lists">'+ic('list')+'Tailor packing and before-you-go lists</button></div><p class="small muted" style="margin:0">Everything Claude writes is a starting point. Check opening times, prices and rules before you rely on them.</p>';
-SH.noai=()=>'<p style="margin:0">Planning with AI is not available here yet. You can still fill everything in by hand, and the built-in templates already give you packing and before-you-go lists.</p><button class="btn pri" data-a="close">OK</button>';
+SH.noai=()=>'<p style="margin:0">AI help could not be reached just now. Try again in a moment. You can still fill everything in by hand, and the built-in templates already give you packing and before-you-go lists.</p><button class="btn pri" data-a="close">OK</button>';
 
 /* ================= quiz ================= */
 /* The questions are shared with everyone on the trip (G.quiz). Answers stay on each phone (G.qa)
@@ -1767,7 +1896,7 @@ async function runAI(what){
    aiSheet('Done. Everything Claude wrote is a starting point, so check hours, prices and rules before you rely on them.',true);
   }catch(e){if(e&&e.code==='none')return;aiSheet(e&&e.code==='aborted'?'Stopped. Whatever was finished has been kept.':e&&e.code==='rate_limited'?'Claude is busy right now. Try again in a little while. Whatever was finished has been kept.':e&&e.code==='not_granted'?'Claude was not allowed for this page. You can still plan everything by hand.':'That did not finish ('+((e&&(e.message||e.code))||'unknown error')+'). Whatever was finished has been kept.',true)}
 }
-async function aiRoute(){const d=K.ob.d;const s=await getSample();const box=document.getElementById('obroutebox');if(!s){if(box)box.innerHTML='<p class="note small">Suggestions are not available here yet.</p>';return}
+async function aiRoute(){const d=K.ob.d;const s=await getSample();const box=document.getElementById('obroutebox');if(!s){if(box)box.innerHTML='<p class="note small">Suggestions could not be reached just now. Try again in a moment.</p>';return}
   const tot=d.cities.reduce((a,c)=>a+(+c.nights||0),0)||10;box.innerHTML='<div class="stream">Thinking…</div>';
   try{const r=await s.json('You are an expert travel planner. Suggest a sensible route through '+d.dest+' starting '+(d.start||'soon')+' for '+tot+' nights, for '+(d.crew.filter(c=>c.name.trim()).length||2)+' people. Pace: '+d.style.pace+'. Interests: '+(d.style.interests.join(', ')||'general')+'. Minimise backtracking and include realistic travel between stops. Return only JSON: {"route":[{"name":"city or town","country":"country","nights":<n>,"why":"one line"}],"note":"one line on getting between them"}',{modelTier:'default',onText:({text})=>{const el=box.querySelector('.stream');if(el)el.textContent=text.slice(-300)}});
    K.ob.sug=r;box.innerHTML='<div class="card"><div class="eyebrow">Suggested route</div>'+(r.route||[]).map(x=>'<p style="margin:6px 0"><b>'+esc(x.name)+'</b> · '+plural(+x.nights,'night')+'<br><span class="small muted">'+esc(x.why||'')+'</span></p>').join('')+(r.note?'<p class="small" style="margin:6px 0">'+esc(r.note)+'</p>':'')+'<button class="btn pri full" data-a="obuseroute">Use this route</button></div>'}
@@ -2876,7 +3005,7 @@ SH.finder=s=>{const a=s.a;
   return head+'<div class="quiz-ans" role="group" aria-labelledby="fq-q">'+q.o.map(o=>'<button class="btn '+(cur===o[0]?'pri':'sec')+'" data-a="fqpick" data-v="'+o[0]+'">'+esc(o[1])+'</button>').join('')+'</div>'+back};
 async function finderGo(){const s=K.sheet;if(!s||s.type!=='finder')return;const m=document.getElementById('fq-more');if(m)s.more=m.value.trim();
   P.taste=Object.assign({},s.a);if(s.a.home)P.home=s.a.home;saveP();
-  const smp=await getSample();if(!smp){s.step='results';s.loading=false;s.err='Trip ideas need AI, which is not available here yet. You can still plan a trip yourself.';renderLayer();return}
+  const smp=await getSample();if(!smp){s.step='results';s.loading=false;s.err='Trip ideas need AI, which could not be reached just now. Try again in a moment. You can still plan a trip yourself.';renderLayer();return}
   s.step='results';s.loading=true;s.err='';s.stream='';renderLayer();
   const before=(s.ideas||[]).map(i=>i.title);
   const prompt='You are a thoughtful, practical travel planner helping someone choose a trip that genuinely suits them. Today is '+todayLocal()+'. '+tasteWords(s.a)+' '+(s.mode==='next'?lastTripWords():'')+(s.more?' They added: "'+s.more+'".':'')+(before.length?' Already suggested, so do not repeat: '+before.join('; ')+'.':'')+
@@ -2955,7 +3084,7 @@ SH.flights=s=>{const f=flState(),L=flLinks(f),adv=s.adv||(G.ui.flAdv&&G.ui.flAdv
   return h+'</div>'};
 /* the search buttons follow the form without redrawing the page, so a tap is never lost */
 function flSync(){const L=flLinks(flState()),q=(i,u)=>{const a=document.getElementById(i);if(a){a.href=u||L.g;a.hidden=!u}};q('fl-g',L.g);q('fl-sky',L.sky);q('fl-kay',L.kay);const h=document.getElementById('fl-hint');if(h)h.hidden=!!L.sky}
-async function flAdvise(){const s=K.sheet;if(!s||s.type!=='flights')return;const f=flState();const {smp,web}=await sampleCaps();if(!smp){s.err='This needs Claude, which is not available here yet. The live search buttons still work.';renderLayer();return}
+async function flAdvise(){const s=K.sheet;if(!s||s.type!=='flights')return;const f=flState();const {smp,web}=await sampleCaps();if(!smp){s.err='This needs Claude, which could not be reached just now. Try again in a moment. The live search buttons still work.';renderLayer();return}
   s.loading=true;s.err='';s.stream='';renderLayer();const q=(G.qa&&G.qa.qty)||{};
   const prompt='Today is '+todayLocal()+'. Help this traveller choose and book flights, in plain friendly English for someone who may never have booked one.\nFlights: from '+f.from+' to '+f.to+' on '+f.out+(f.ret?'; home from '+(f.back||f.to)+' on '+f.ret:' (one way)')+'; '+f.pax+' people; '+String(f.cabin||'economy').replace('_',' ')+'.\nThe trip: '+ctxPub()+'\nAbout them: '+tasteWords(P.taste||{},web)+
    '\nWhat matters most to them: '+((f.pri||[]).join(', ')||'not said')+'. Seats: '+(f.seat||'not said')+'. Bags: '+(f.bags||'not said')+'.'+(q.laundry?' Packing plans: washing clothes '+q.laundry+', buying clothes there '+(q.shop||'unknown')+'.':'')+
@@ -2994,7 +3123,7 @@ SH.staysg=s=>{const st=stState(),cd=cityDates(),ds=days();s.area=s.area||{};
   h+=gstep(4,'Booked? Bring it into Yonder',BRINGIN+'<p class="small muted" style="margin:0">Then tell Yonder whether the place can hold your bags, and it will plan the gap between check-out and check-in.</p>');
   return h+'</div>'};
 async function stArea(cid){const s=K.sheet;if(!s||s.type!=='staysg')return;const x=cityDates().find(y=>y.c.id===cid);if(!x)return;const {smp,web}=await sampleCaps();s.area=s.area||{};
-  if(!smp){s.area[cid]={err:'This needs Claude, which is not available here yet.'};renderLayer();return}
+  if(!smp){s.area[cid]={err:'This needs Claude, which could not be reached just now. Try again in a moment.'};renderLayer();return}
   s.area[cid]={loading:true};renderLayer();const st=stState(),ML={step:'lift or step-free access',wash:'washing machine',kitchen:'kitchen',breakfast:'breakfast',quiet:'quiet at night',station:'near a station',cancel:'free cancellation',bags:'somewhere to leave bags'};
   const prompt='Today is '+todayLocal()+'. Help these travellers choose where to stay in '+x.c.name+(x.c.country?', '+x.c.country:'')+' from '+x.from+' to '+x.to+' ('+x.n+' nights, '+Math.max(1,G.crew.length)+' people). Plain friendly English.\nThe trip: '+ctxPub()+'\nAbout them: '+tasteWords(P.taste||{},web)+'\nThey want: '+(st.type||'any kind of place')+'; must-haves: '+((st.must||[]).map(m=>ML[m]||m).join(', ')||'none')+'; area: '+(st.vibe||'no preference')+'; most per night: '+(st.budget||'not said')+'.\nWhat they plan to do there: '+days().filter(d=>d.city===cid).flatMap(d=>day(d.key).items.map(i=>i.x)).slice(0,25).join(', ')+'.'+
    (web?'\nSearch the web. Give a nightly price for an area only if you find a current one, with the page it came from; otherwise leave "price" and "url" empty.':'\nYou cannot look anything up, so leave every "price" and "url" empty.')+
@@ -3015,7 +3144,7 @@ SH.transfer=s=>{const ds=days(),d=ds.find(x=>x.date===s.date);if(!d||d.i===0)ret
     h+=s.opts.map((o,k)=>'<div class="card plain"><div class="row nw"><span class="tag">'+esc((LEGKINDS.find(x=>x[0]===o.mode)||[0,'Other'])[1].toUpperCase())+'</span><b class="grow">'+esc(o.title)+'</b></div><dl class="facts" style="margin-top:8px">'+[['How long',o.time],['Cost',o.cost],['Tickets',o.how],['With bags',o.bags]].filter(x=>x[1]).map(x=>'<div><dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd></div>').join('')+'</dl><div class="row" style="margin-top:10px;gap:8px"><button class="btn sm sec" data-a="tradd" data-v="'+k+'">Add to our travel</button>'+(o.url?'<a class="btn sm ghost" target="_blank" rel="noopener" href="'+esc(o.url)+'">See it</a>':'')+'</div></div>').join('')+srcList(s.sources)}
   return h+'<button class="btn ghost" data-a="tradd" data-v="-1">'+ic('plus')+'Add this journey by hand</button>'};
 async function trAsk(){const s=K.sheet;if(!s||s.type!=='transfer')return;const ds=days(),d=ds.find(x=>x.date===s.date);if(!d)return;const p=ds[d.i-1];const {smp,web}=await sampleCaps();
-  if(!smp){s.err='This needs Claude, which is not available here yet. The two buttons above still work.';renderLayer();return}
+  if(!smp){s.err='This needs Claude, which could not be reached just now. Try again in a moment. The two buttons above still work.';renderLayer();return}
   s.loading=true;s.err='';renderLayer();const a=p.stay,b=d.stay;
   const prompt='Today is '+todayLocal()+'. These travellers need to get from '+cityName(p.city)+(cityById(p.city).country?', '+cityById(p.city).country:'')+' to '+cityName(d.city)+(cityById(d.city).country?', '+cityById(d.city).country:'')+' on '+d.date+', '+Math.max(1,G.crew.length)+' people with luggage. Plain friendly English.\nThe trip: '+ctxPub()+'\nAbout them: '+tasteWords(P.taste||{},web)+
    (a?'\nThey check out of '+a.name+(a.cout?' by '+a.cout:'')+'.':'')+(b?' They can check in to '+b.name+(b.cin?' from '+b.cin:'')+'.':'')+' If possible, time the journey so they are not left carrying bags for hours.'+
@@ -3113,7 +3242,7 @@ SH.basics=s=>{let h='<p style="margin:0">Plain answers for anyone who has not tr
   BASICS.forEach(g=>{h+='<div><div class="eyebrow" style="margin:4px 0 6px">'+esc(g[0])+'</div><div class="stack" style="gap:6px">'+g[1].map(q=>'<details class="qa"><summary>'+esc(q[0])+'</summary><p>'+esc(q[1])+'</p></details>').join('')+'</div></div>'});
   return h+'<button class="btn" data-a="sub" data-v="guide">'+ic('book')+'Open the destination guide</button>'};
 async function askGo(){const s=K.sheet;if(!s||s.type!=='basics')return;const q=val('askq').slice(0,300);if(q.length<4){s.err='Type your question first.';renderLayer();return}s.q=q;s.err='';
-  const {smp,web}=await sampleCaps();if(!smp){s.err='This needs Claude, which is not available here yet.';renderLayer();return}
+  const {smp,web}=await sampleCaps();if(!smp){s.err='This needs Claude, which could not be reached just now. Try again in a moment.';renderLayer();return}
   s.loading=true;s.ans='';renderLayer();
   try{const r=await smp('You are a calm, experienced travel companion. Answer this traveller\'s question in plain English, for someone who may never have travelled before. No jargon; explain any travel word you use. At most 130 words, in 2 or 3 short paragraphs, no lists, no markdown.\nTheir trip: '+ctxPub()+'\n'+(web?'Search the web if the answer depends on current rules or facts. ':'')+'If the answer depends on official rules (visas, entry rules, customs, medicines, airline limits), say which official website to check, because rules change.\n\nQuestion: '+q,Object.assign({modelTier:'default',cache:false},web?{webSearch:true}:{}));
     if(K.sheet!==s)return;s.ans=String((r&&r.text)||'').replace(/[*#`]/g,'').trim().slice(0,1600);s.srcs=web?(r&&r.sources)||[]:[];s.web=web&&s.srcs.length>0;s.at=Date.now();if(!s.ans)s.err='Claude did not answer that time. Try again.'}
@@ -3156,7 +3285,7 @@ function phraseLangs(){const out=[];const add=c=>{if(c&&c!=='en'&&LANGS.some(l=>
 function setPhraseLang(code){const t=T(),old=t.lang||'';if(code===old)return;G.phrases.forEach(p=>{p.tr=p.tr||{};if(old&&(p.loc||p.rom))p.tr[old]={loc:p.loc||'',rom:p.rom||''};const n=p.tr[code]||{};p.loc=n.loc||'';p.rom=n.rom||''});t.lang=code;save(false)}
 async function fillPhrases(only){const L=LANGS.find(l=>l[0]===T().lang);if(!L||!L[0]){toast('Choose a phrase language first, in More, Trip setup.');return}
   const list=G.phrases.filter(p=>!p.loc&&p.en&&(!only||p.g===only));if(!list.length){toast('Every phrase already has a translation.');return}
-  const smp=await getSample();if(!smp){toast('This needs Claude, which is not available here yet.');return}
+  const smp=await getSample();if(!smp){toast('This needs Claude, which could not be reached just now. Try again in a moment.');return}
   K.phBusy=true;renderLayer();
   try{const r=await smp.json('Translate these phrases into '+L[1]+', as a polite traveller would say or show them. For each give "loc" (in the language\'s own script) and "rom" (how an English speaker would say it aloud; leave "" if the script is already Latin letters). Keep anything in brackets as a blank for the traveller to fill in. Return only JSON: {"p":[{"i":0,"loc":"","rom":""}]}\n\n'+list.map((p,i)=>i+': '+p.en).join('\n'),{modelTier:'default'});
     let n=0;(Array.isArray(r&&r.p)?r.p:[]).forEach(x=>{const p=list[+x.i];if(p&&x.loc){p.loc=String(x.loc).slice(0,300);p.rom=String(x.rom||'').slice(0,300);n++}});save();toast(n?plural(n,'phrase')+' translated into '+L[1]+'. Ask a local speaker to check anything important.':'Claude did not return translations that time. Try again.')}
@@ -3264,7 +3393,7 @@ function ownSample(){if(S.own)return S.own;
 {const _gs=getSample;getSample=async function(){const s=await _gs();return s||ownSample()}}
 function ownKeep(s){const t=document.getElementById('ownans');if(t)s.ans=t.value}
 SH.ownai=s=>(s.about?'<p class="small muted" style="margin:0">For: '+esc(s.about)+'</p>':'')+
-  '<p style="margin:0">AI built into Yonder is coming soon. Until then, any AI assistant can answer, such as ChatGPT, Gemini, Copilot, Meta AI or Claude. It takes about a minute.</p>'+
+  '<p style="margin:0">The AI built into Yonder cannot answer right now. Any AI assistant can answer instead, such as ChatGPT, Gemini, Copilot, Meta AI or Claude. It takes about a minute.</p>'+
   '<ol class="steps own">'+
    '<li><b>Copy the question.</b><button class="btn pri full" style="margin-top:8px" data-a="owncopy">'+ic('copy')+'Copy the question</button>'+(s.cperr?'<p class="note small" role="alert" style="margin:8px 0 0">Copying is blocked here. The question is selected below: copy it with your phone\'s Copy button.</p>':'')+
     '<details class="ownq"'+(s.showq?' open':'')+'><summary>See what is copied</summary><div class="ownpre" id="ownq" role="region" aria-label="The question that is copied" tabindex="0">'+esc(s.q)+'</div></details></li>'+

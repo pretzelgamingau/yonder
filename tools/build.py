@@ -47,7 +47,7 @@ CHANGES = [
      "Were you sent a copy of a trip instead of a code? Open it here.", 1),
     ("Claude answering inside Yonder needs a Claude account. Without one, any AI assistant can answer instead, "
      "such as ChatGPT, Gemini, Copilot, Meta AI or Claude. It takes about a minute.",
-     "AI built into Yonder is coming soon. Until then, any AI assistant can answer, "
+     "The AI built into Yonder cannot answer right now. Any AI assistant can answer instead, "
      "such as ChatGPT, Gemini, Copilot, Meta AI or Claude. It takes about a minute.", 1),
     ('<div class="card"><div class="eyebrow">Without a Claude account</div>',
      '<div class="card"><div class="eyebrow">Trip copies</div>', 1),
@@ -89,13 +89,13 @@ CHANGES = [
 
     # Messages shown only if AI is unavailable (the copy-and-paste route normally takes over).
     ("which works when the page is open on claude.ai and you are signed in.",
-     "which is not available here yet.", 5),
+     "which could not be reached just now. Try again in a moment.", 5),
     ("Trip ideas need Claude, which works when this page is open on claude.ai and you are signed in.",
-     "Trip ideas need AI, which is not available here yet.", 1),
+     "Trip ideas need AI, which could not be reached just now. Try again in a moment.", 1),
     ("Planning with Claude needs this page open on claude.ai while signed in.",
-     "Planning with AI is not available here yet.", 1),
+     "AI help could not be reached just now. Try again in a moment.", 1),
     ("Suggestions need this page open on claude.ai while signed in.",
-     "Suggestions are not available here yet.", 1),
+     "Suggestions could not be reached just now. Try again in a moment.", 1),
 ]
 
 out = app
@@ -137,5 +137,15 @@ HEAD = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 '''
 
 page = HEAD + out + '\n</body></html>\n'
+
+# Stop if either script would not run (for example, an apostrophe inside a quoted string).
+import re, shutil, subprocess, tempfile
+if shutil.which('node'):
+    for k, js in enumerate(re.findall(r'<script>(.*?)</script>', page, re.S)):
+        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as t:
+            t.write(js)
+        r = subprocess.run(['node', '--check', t.name], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f'Build stopped: script {k + 1} has an error.\n' + r.stderr[-1500:])
 (ROOT / 'index.html').write_text(page, encoding='utf-8')
 print(f'index.html written, {len(page.encode()):,} bytes')
