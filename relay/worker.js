@@ -20,7 +20,7 @@ const PROJECT = 'yonder-b82f5';
 const MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 8192;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const ORIGINS = ['https://pretzelgamingau.github.io'];
+const ORIGINS = ['https://goyonder.page', 'https://www.goyonder.page', 'https://pretzelgamingau.github.io'];
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 
 export default {
