@@ -13,11 +13,13 @@ and each phone has a daily allowance. Every request uses Claude Haiku 5.5.
 5. Settings > Variables and Secrets > Add. Type **Secret**, name `ANTHROPIC_API_KEY`, paste the Claude key.
 
 Optional settings (type Text): `PHONE_DAILY` (default 40 requests per phone per day),
-`ALL_DAILY` (default 300 for everyone together), `SEARCH_WEIGHT` (default 5: a web search counts as 5).
+`ALL_DAILY` (default 300 for everyone together), `SEARCH_WEIGHT` (default 5: a web search counts as 5),
+`NOTRIP_DAILY` (default 10 for a phone that has not joined a trip yet, such as when choosing where to go).
 
 With the defaults, the most a full day can cost is roughly one US dollar.
 
 ## Endpoints
 
 - `GET /status` with a Firebase ID token: how many requests this phone has left today.
-- `POST /ai` with a Firebase ID token and `{ code, messages, system?, maxTokens?, webSearch?, stream?, effort? }`.
+- `POST /ai` with a Firebase ID token and `{ code?, messages, system?, maxTokens?, webSearch?, stream?, effort?, images? }`.
+  `images` is at most one `{ mediaType, data }` (JPEG, PNG or WebP, base64).
