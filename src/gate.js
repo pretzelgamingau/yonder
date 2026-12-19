@@ -11,7 +11,7 @@ const GATE_CSS='#gate{position:fixed;inset:0;z-index:1000}'
  +'#gate input{flex:1 1 200px;min-width:0;min-height:52px;padding:10px 16px;border-radius:14px;border:1.5px solid var(--line);background:color-mix(in srgb,var(--card) 92%,transparent);'
  +'font-family:var(--display);font-weight:700;font-size:1.3rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}'
  +'#gate input::placeholder{color:var(--muted);opacity:.55;letter-spacing:.14em}'
- +'#gate input:focus{border-color:var(--b);outline:none;box-shadow:0 0 0 3px var(--b-soft)}'
+ +'#gate input:focus{border-color:var(--b);outline:2px solid transparent;box-shadow:0 0 0 3px var(--b-soft)}'
  +'#gate .btn.pri{flex:0 0 auto}'
  +'#gate .gmsg{margin:0;font-size:.92rem;min-height:1.4em}'
  +'#gate .gmsg.err{color:var(--a);font-weight:600;background:color-mix(in srgb,var(--card) 90%,transparent);padding:6px 10px;border-radius:10px;justify-self:start}';

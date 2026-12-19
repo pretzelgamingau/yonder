@@ -2,7 +2,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Yonder</title>
 <meta name="description" content="A trip companion for a small group of friends and family.">
-<meta name="theme-color" content="#2c6a50">
+<meta name="theme-color" content="#ecf0ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -422,6 +423,7 @@ html,body{background:var(--bg);color:var(--ink)}
 body{font:1rem/1.5 var(--body);-webkit-font-smoothing:antialiased;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
 button,input,select,textarea{font:inherit;color:inherit}
+a,button,input,select,textarea,label,summary{touch-action:manipulation}
 button{cursor:pointer}
 :focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 .wrap{max-width:640px;margin:0 auto;padding-bottom:110px}
@@ -900,7 +902,7 @@ details.adv>summary{min-height:44px}
 .seg{flex-wrap:wrap}
 
 /* the sheet title takes focus so screen readers announce it; it is not a control, so it gets no ring */
-#sheet-title:focus{outline:none}
+#sheet-title:focus{outline:2px solid transparent}
 /* four choices sit two by two on a phone instead of leaving one alone on a second row */
 @media (max-width:520px){.seg:has(button:nth-child(4)) button{flex:1 1 40%}}
 
@@ -2252,7 +2254,7 @@ function vEntry(){const td=todayLocal(),who=ENTRY.name?', '+ENTRY.name:'';const 
   if(next){const n=next.start?diffDays(td,next.start):0;kick='Next up: '+(next.name||'your trip')+(next.start?(n===1?', tomorrow':', in '+n+' days'):'')}
   const seed=heroSeed(next);
   const acts=H.trips.length?'<button class="btn pri" data-a="entertrips">View your trips</button><button class="btn" data-a="newtrip">Plan a new trip</button>':'<button class="btn pri" data-a="newtrip">Plan your first trip</button><button class="btn" data-a="entryfinder">Help me choose where to go</button><button class="btn" data-a="entertrips">Join a trip</button>';
-  return heroWrap(seed,tripCode(next),up(.35)+'<span class="kick">'+esc(kick)+'</span></span>'+hLines(['See the world,','one day at a time.'])+up(.9)+'<p class="lede">Discover places worth the trip, shape every day around them, and keep the whole journey in one place, planned together with the people you travel with.</p></span>'+up(1.05)+'<div class="acts">'+acts+'</div></span>')}
+  return heroWrap(seed,tripCode(next),up(.35)+'<span class="kick">'+esc(kick)+'</span></span>'+hLines(['See the world,','one day at a time.'])+up(.9)+'<p class="lede">Find places worth the trip, plan each day around them, and keep it all in one place with the people you travel with.</p></span>'+up(1.05)+'<div class="acts">'+acts+'</div></span>')}
 function leaveEntry(fn){clearTimeout(ENTRY.timer);const el=document.querySelector('.hero-full');let reduce=false;try{reduce=rmOn()}catch(e){}
   if(!el||reduce){ENTRY.state='done';fn();return}el.classList.add('leaving');setTimeout(()=>{ENTRY.state='done';K.appIn=true;fn()},620)}
 function enterTrip(code){leaveEntry(()=>{if(H.cur===code&&T().onboarded){K.picker=false;render();scrollTo(0,0)}else openTrip(code)})}
@@ -3293,9 +3295,9 @@ const BASICS=[
  ['If you need extra help',[
   ['Help at the airport','Airlines and airports give free help if you ask at least 48 hours before the flight: a wheelchair, someone to guide you through the airport, or boarding early. Ask when you book, or call the airline.'],
   ['Hidden disabilities','Many airports recognise the Sunflower lanyard. Wearing one tells staff you may need more time or help, without you having to explain.'],
-  ['Rooms and transport','Ask a hotel in writing about step-free access, lifts and bathrooms before you book, and keep the reply. Yonder\'s stay guide has a "Lift or step-free" must-have.'],
+  ['Rooms and transport','Ask a hotel in writing about step-free access, lifts and bathrooms before you book, and keep the reply. Yonder\'s stay guide has a “Lift or step-free” must-have.'],
   ['Medicines','Keep medicines in your carry-on, in their original boxes, with a copy of the prescription. Some countries limit certain medicines: check the official advice for your destination.'],
-  ['Messages to show someone','More, Phrases has help cards such as "I am deaf or hard of hearing. Please write it down." Tap one to show it full screen in the local language.']]],
+  ['Messages to show someone','More, Phrases has help cards such as “I am deaf or hard of hearing. Please write it down.” Tap one to show it full screen in the local language.']]],
  ['Feeling well',[
   ['Jet lag','Set your watch to local time when you board. Stay awake until the local evening, get daylight the next morning and drink water.'],
   ['Copies of documents','Keep a photo of your passport, insurance and bookings on your phone and send a copy to someone at home. Yonder\'s Tickets and documents keeps them together.']]]
@@ -3409,7 +3411,7 @@ Object.assign(A,{
  fdintl:v=>{K.sheet.intl=v==='1';renderLayer()},
  cardsadd:()=>{const have=new Set(G.phrases.map(p=>p.en.toLowerCase()));let n=0;HELPCARDS.forEach(en=>{if(!have.has(en.toLowerCase())){G.phrases.push({id:uid('p'),g:'Help cards',en,loc:'',rom:''});n++}});save();renderLayer();if(T().lang)fillPhrases('Help cards');else toast(plural(n,'help card')+' added. Choose a phrase language in Trip setup to translate them.')},
  cardsfill:()=>fillPhrases('Help cards'),
- phlang:v=>{setPhraseLang(v);renderLayer();render();if(G.phrases.some(p=>!p.loc))toast('Switched. Tap "Fill in with Claude" to translate the phrases into this language.')},
+ phlang:v=>{setPhraseLang(v);renderLayer();render();if(G.phrases.some(p=>!p.loc))toast('Switched. Tap “Fill in with Claude” to translate the phrases into this language.')},
  obmulti:v=>{K.ob.d.multi=v==='1';render();const b=document.querySelector('[data-a=obmulti]');if(b)b.focus({preventScroll:true})},
  readday:v=>speakDay(v||(days().find(d=>d.date===today())||{}).key)
 });
@@ -3466,7 +3468,7 @@ SH.ownai=s=>(s.about?'<p class="small muted" style="margin:0">For: '+esc(s.about
    '<li><label for="ownans"><b>Copy the whole answer and paste it here.</b></label><textarea id="ownans" style="margin-top:8px;min-height:120px" placeholder="Paste the answer here" autocapitalize="off" autocorrect="off" spellcheck="false">'+esc(s.ans||'')+'</textarea>'+
     (s.err?'<p class="note small" role="alert" style="margin:8px 0 0">'+esc(s.err)+'</p>':'')+'<button class="btn pri full" style="margin-top:8px" data-a="ownuse">Use this answer</button></li>'+
   '</ol>'+
-  '<p class="small muted" style="margin:0">The question includes details of your trip so that the answer fits it. Open "See what is copied" to check what you are sharing. An assistant can be wrong, so check times, prices and rules before you rely on them.</p>'+
+  '<p class="small muted" style="margin:0">The question includes details of your trip so that the answer fits it. Open “See what is copied” to check what you are sharing. An assistant can be wrong, so check times, prices and rules before you rely on them.</p>'+
   '<button class="btn" data-a="close">Not now</button>';
 Object.assign(A,{
  owncopy:async()=>{const s=K.sheet;if(!s||s.type!=='ownai')return;ownKeep(s);
@@ -3614,14 +3616,14 @@ SH.cpin=s=>{const P=s.P,nm='<b>'+esc(P.n||'A trip')+'</b>',by=P.by?esc(P.by):'so
   const sum='<div class="card plain"><div class="eyebrow">'+esc(t.dest||'')+'</div><b style="display:block;font-size:1.15rem;margin:2px 0 4px">'+esc(P.n||'Untitled trip')+'</b><span class="small">'+(t.start?esc(fd(t.start))+' to '+esc(fd(addDays(t.start,n)))+' · ':'')+esc(list([plural(cs.length,'place'),plural((P.d.stays||[]).length,'stay'),plural((P.d.legs||[]).length,'journey')]))+'</span></div>';
   if(s.mode==='new')return '<p style="margin:0">'+(P.by?esc(P.by)+' sent you a trip':'You were sent a trip')+(when?' on '+when:'')+'.</p>'+sum+'<p class="small muted" style="margin:0">It is added to this phone. You do not need an account, and it works without a signal.'+(P.nr?' Booking references were left out, so ask '+by+' if you need one.':'')+'</p>'+go('cpadd','Add it to my trips');
   if(s.mode==='update')return '<p style="margin:0">'+(P.by?esc(P.by)+' sent a newer copy':'This is a newer copy')+(when?', from '+when:'')+'. Yours is from '+esc(cpDay(s.was.at))+'.</p>'+sum+'<p class="small muted" style="margin:0">Your ticks, lists and notes are kept. Things you changed in the plan stay too, unless they changed the same thing.</p>'+go('cpupd','Update my copy');
-  return '<p style="margin:0">'+(s.mode==='own'?'This is a copy of a trip you already have on this phone, so there is nothing to add.':s.mode==='same'?'You already have this version.':'This copy is older than the one you have, so nothing was changed.')+'</p>'+sum+(s.mode==='own'?'<p class="small muted" style="margin:0">To bring in changes someone made to their copy, ask them to use "Send my changes back" in Settings.</p>':'')+'<button class="btn pri" data-a="cpgo">Open the trip</button><button class="btn" data-a="close">Stay where I am</button>'};
+  return '<p style="margin:0">'+(s.mode==='own'?'This is a copy of a trip you already have on this phone, so there is nothing to add.':s.mode==='same'?'You already have this version.':'This copy is older than the one you have, so nothing was changed.')+'</p>'+sum+(s.mode==='own'?'<p class="small muted" style="margin:0">To bring in changes someone made to their copy, ask them to use “Send my changes back” in Settings.</p>':'')+'<button class="btn pri" data-a="cpgo">Open the trip</button><button class="btn" data-a="close">Stay where I am</button>'};
 SH.needacct=()=>'<p style="margin:0">An invite code connects to the live shared trip, which needs an internet connection. Try again when you are online.</p>'+
-  '<div class="card"><div class="eyebrow">Offline? Ask for a copy</div><p class="small" style="margin:6px 0 0">The person who planned the trip opens More, then Settings, then "Send a copy of this trip", and sends you the link. You get the whole trip on this phone with no sign-in.</p></div>'+
+  '<div class="card"><div class="eyebrow">Offline? Ask for a copy</div><p class="small" style="margin:6px 0 0">The person who planned the trip opens More, then Settings, then “Send a copy of this trip”, and sends you the link. You get the whole trip on this phone with no sign-in.</p></div>'+
   '<button class="btn pri" data-a="askcopy">'+ic('copy')+'Copy a message to ask them</button><button class="btn" data-a="cpopen">I already have a link, text or file</button>';
 const cpBul=a=>'<ul class="bul">'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
 SH.noacct=()=>'<p style="margin:0">Yonder opens for anyone who has its link. Almost all of it works with no account and no sign-in.</p>'+
   '<div class="card"><div class="eyebrow">Works on any phone</div>'+cpBul(['Planning a trip: the route, each day, stays and travel.','Bookings, the bag plan, lists, phrases, money and emergency numbers.','Using it on the trip with no signal.','Opening a family link someone sends you.'])+'</div>'+
-  '<div class="card"><div class="eyebrow">Planning together, without accounts</div><ol class="steps"><li>One person sends the trip: More, Settings, "Send a copy of this trip".</li><li>Everyone else opens the link and adds the trip to their phone.</li><li>Anyone who changes the plan uses "Send my changes back". The planner opens that link and the changes are added.</li><li>The planner sends a fresh copy when the plan has moved on.</li></ol></div>'+
+  '<div class="card"><div class="eyebrow">Planning together, without accounts</div><ol class="steps"><li>One person sends the trip: More, Settings, “Send a copy of this trip”.</li><li>Everyone else opens the link and adds the trip to their phone.</li><li>Anyone who changes the plan uses “Send my changes back”. The planner opens that link and the changes are added.</li><li>The planner sends a fresh copy when the plan has moved on.</li></ol></div>'+
   '<div class="card"><div class="eyebrow">Help from an AI assistant</div><p class="small" style="margin:6px 0 0">Wherever Yonder offers to ask Claude, it gives you the question to copy into any assistant you already use, and a box to paste the answer into.</p></div>'+
   '<div class="card"><div class="eyebrow">Photos</div><p class="small" style="margin:6px 0 0">Photos you add are kept on your phone and appear in your recap.</p></div>'+
   '<div class="card"><div class="eyebrow">Only with a Claude account</div>'+cpBul(['The plan updating by itself on everyone\u2019s phone, using an invite code.','Photos that the whole group can see.','Claude answering inside the app, with nothing to copy.'])+'<p class="small muted" style="margin:8px 0 0">A free Claude account is enough to see a live shared trip. Changing it also needs the person who set up the app to give that account edit access.</p></div>';
@@ -3637,7 +3639,7 @@ async function cpOut(how){const s=K.sheet;if(!s||(s.type!=='cpsend'&&s.type!=='c
   s.busy=true;s.msg='Making the link…';renderLayer();const r=await cpLink(P);if(K.sheet!==s)return;s.busy=false;
   if(r.url){s.url=r.url;s.cmsg=(chg?'My changes to "'+name+'" in '+APP_NAME+'. Open this link and choose "Add their changes":\n':'Our trip "'+name+'" in '+APP_NAME+'. Open this link on your phone. No account or sign-in is needed:\n')+r.url;
     s.msg=chg?'Link ready. Send it to '+((G.cp&&G.cp.by)||'the planner')+'.':'Link ready. Send it by message or email.';sent();renderLayer();copy(s.cmsg,'Link copied. Paste it into a message.')}
-  else{s.msg=(chg?'These changes are':'This trip is')+' too big to fit in a link from this phone. Use "Copy as text" or "Save as a file" instead. Both open the same way.';renderLayer()}}
+  else{s.msg=(chg?'These changes are':'This trip is')+' too big to fit in a link from this phone. Use “Copy as text” or “Save as a file” instead. Both open the same way.';renderLayer()}}
 Object.assign(A,{
  cpsend:()=>openSheet({type:'cpsend',title:'Send a copy of this trip',noref:true}),
  cpback:()=>{if(!G.cp)return;const keys=cpDirtyKeys();if(!keys.length){toast('Nothing to send yet. Changes you make to the plan can be sent from here.');return}openSheet({type:'cpback',title:'Send my changes back',keys})},
@@ -3650,7 +3652,7 @@ Object.assign(A,{
  cpgo:()=>{const s=K.sheet;if(!s||s.type!=='cpin'||!s.code)return;if(H.cur!==s.code)openTrip(s.code);else{K.picker=false;closeSheet()}},
  cpstop:()=>confirmIt('Switch off every link you have sent for this trip? Copies people have already added stay on their phones.','Switch off',async()=>{const t=T(),ids=t.cpIds||[];let left=0;const a=await getAssets();for(const id of ids){try{if(a)await a.delete(id);else left++}catch(e){left++}}t.cpIds=[];save();toast(left?'Some links could not be switched off from this phone.':'Links switched off.')}),
  noacct:()=>openSheet({type:'noacct',title:'Without a Claude account'}),
- askcopy:()=>copy('Could you send me a copy of our trip in '+APP_NAME+'? In the app open More, then Settings, then "Send a copy of this trip", and send me the link. The invite code is not working for me.','Message copied. Paste it into a message to them.')
+ askcopy:()=>copy('Could you send me a copy of our trip in '+APP_NAME+'? In the app open More, then Settings, then “Send a copy of this trip”, and send me the link. The invite code is not working for me.','Message copied. Paste it into a message to them.')
 });
 document.addEventListener('change',ev=>{const el=ev.target;if(!el)return;
   if(el.id==='cp-noref'&&K.sheet&&K.sheet.type==='cpsend'){K.sheet.noref=el.checked;K.sheet.url='';K.sheet.msg='';K.dirty=false;renderLayer();ownFocus('cp-noref')}
@@ -3730,7 +3732,7 @@ const GATE_CSS='#gate{position:fixed;inset:0;z-index:1000}'
  +'#gate input{flex:1 1 200px;min-width:0;min-height:52px;padding:10px 16px;border-radius:14px;border:1.5px solid var(--line);background:color-mix(in srgb,var(--card) 92%,transparent);'
  +'font-family:var(--display);font-weight:700;font-size:1.3rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}'
  +'#gate input::placeholder{color:var(--muted);opacity:.55;letter-spacing:.14em}'
- +'#gate input:focus{border-color:var(--b);outline:none;box-shadow:0 0 0 3px var(--b-soft)}'
+ +'#gate input:focus{border-color:var(--b);outline:2px solid transparent;box-shadow:0 0 0 3px var(--b-soft)}'
  +'#gate .btn.pri{flex:0 0 auto}'
  +'#gate .gmsg{margin:0;font-size:.92rem;min-height:1.4em}'
  +'#gate .gmsg.err{color:var(--a);font-weight:600;background:color-mix(in srgb,var(--card) 90%,transparent);padding:6px 10px;border-radius:10px;justify-self:start}';
