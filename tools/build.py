@@ -8,6 +8,7 @@ src/web.js    supplies window.claude.use() with Firebase behind it
 Each change below must match the app exactly the stated number of times,
 so a change to the app that breaks one stops the build instead of slipping through.
 """
+import datetime
 import pathlib
 import sys
 
@@ -108,8 +109,15 @@ for old, new, n in CHANGES:
 if bad:
     sys.exit('Build stopped. The app changed where the web build edits it:\n  ' + '\n  '.join(bad))
 
-if out.count('<script>') != 1:
+if out.count('<script>') != 1 or out.count('</script>') != 1:
     sys.exit('Build stopped: expected exactly one <script> in the app.')
+
+# Web-only additions run at the end of the app's own script, where they can reach its parts.
+ideas = (ROOT / 'src' / 'ideas.js').read_text(encoding='utf-8')
+out = out.replace('</script>', '\n' + ideas + '</script>')
+
+VER = datetime.date.today().isoformat()
+web = web.replace("window.YONDER_WEB = true;", "window.YONDER_WEB = true;\n  window.YONDER_VER = 'web " + VER + "';", 1)
 
 HEAD = '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

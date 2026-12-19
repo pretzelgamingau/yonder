@@ -8,6 +8,7 @@ rules_version = '2';
 // f/<family code>      the read-only family page. Anyone with the link can read it; only
 //                      phones that have joined the trip can change it.
 // data/users/<id>/...  private to one phone's sign-in.
+// fb/<id>              Ideas & help messages. Anyone can send; only admins/ can read.
 // Everything else is closed.
 
 service cloud.firestore {
@@ -53,6 +54,38 @@ service cloud.firestore {
     // Private to one phone.
     match /data/users/{uid}/{doc} {
       allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Ideas & help. Anyone using the app can send a message; only accounts listed in
+    // admins/ can read, tidy or delete them. admins/ itself can only be changed in the
+    // Firebase console, never from the app.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function okMsg(d) {
+      return d.keys().hasOnly(['kind', 'msg', 'contact', 'at', 'uid', 'dev', 'ver'])
+        && d.kind in ['idea', 'problem', 'question']
+        && d.msg is string && d.msg.size() > 0 && d.msg.size() <= 3000
+        && d.contact is string && d.contact.size() <= 200
+        && d.dev is string && d.dev.size() <= 40
+        && d.ver is string && d.ver.size() <= 40
+        && d.at == request.time
+        && d.uid == request.auth.uid;
+    }
+    match /fb/{id} {
+      // The phone's "last sent" time must be written in the same go (see fbu below).
+      allow create: if signedIn() && okMsg(request.resource.data)
+        && getAfter(/databases/$(database)/documents/fbu/$(request.auth.uid)).data.at == request.time;
+      allow read, update, delete: if isAdmin();
+    }
+    // When each phone last sent a message: at most one every 30 seconds.
+    match /fbu/{uid} {
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+        && resource.data.at < request.time - duration.value(30, 's');
+      allow read, delete: if isAdmin();
     }
   }
 }

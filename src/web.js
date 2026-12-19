@@ -135,6 +135,33 @@
 
   window.claude = Object.freeze({ use: use });
 
+  /* Ideas & help: a message for the person who makes Yonder. It is written together with a
+     "last sent" time for this phone, so the rules can ask for a short wait between messages.
+     Only accounts listed in admins/ can read these (see firestore.rules and inbox.html). */
+  function device() {
+    var u = navigator.userAgent || '';
+    var d = /iPad/.test(u) ? 'iPad' : /iPhone|iPod/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'Computer';
+    var home = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    return d + (home ? ', home screen' : '');
+  }
+  window.YONDER_FB = {
+    send: function (o) {
+      if (!navigator.onLine) return Promise.reject({ code: 'offline' });
+      return within(start().then(function (c) {
+        var F = c.F, b = F.writeBatch(c.fs), now = F.serverTimestamp();
+        b.set(F.doc(F.collection(c.fs, 'fb')), {
+          kind: o.kind, msg: o.msg, contact: o.contact || '', at: now, uid: c.uid,
+          dev: device(), ver: window.YONDER_VER || ''
+        });
+        b.set(F.doc(c.fs, 'fbu/' + c.uid), { at: now });
+        return b.commit().then(function () { return true; });
+      }), 15000).then(function (r) {
+        if (!r) throw { code: 'timeout' };
+        return r;
+      }, function (e) { throw { code: (e && e.code) || 'error' }; });
+    }
+  };
+
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
   }

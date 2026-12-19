@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, deleteDoc, collection, getDocs } = require('firebase/firestore');
+const { doc, getDoc, setDoc, deleteDoc, updateDoc, collection, getDocs, writeBatch, serverTimestamp } = require('firebase/firestore');
 
 const CODE = 'abcde-fghij-klmno-pqrst';
 const FAM = 'fam01-23456-78901';
@@ -60,6 +60,30 @@ async function check(name, p) {
   await check('it reads it back', assertSucceeds(getDoc(doc(A, 'data/users/alice/home'))));
   await check('another phone cannot read it', assertFails(getDoc(doc(B, 'data/users/alice/home'))));
   await check('another phone cannot write it', assertFails(setDoc(doc(B, 'data/users/alice/home'), blob)));
+
+  console.log('Ideas & help');
+  await env.withSecurityRulesDisabled(async ctx => { await setDoc(doc(ctx.firestore(), 'admins/owner'), { name: 'me' }); });
+  const O = env.authenticatedContext('owner').firestore();
+  const msg = (uid, extra) => Object.assign({ kind: 'idea', msg: 'Add a packing list for kids', contact: '', at: serverTimestamp(), uid, dev: 'iPhone', ver: 'web' }, extra || {});
+  const send = (db, uid, extra, gate = true) => { const b = writeBatch(db); const r = doc(collection(db, 'fb')); b.set(r, msg(uid, extra)); if (gate) b.set(doc(db, 'fbu/' + uid), { at: serverTimestamp() }); return b.commit().then(() => r.id); };
+  let firstId = null;
+  await check('a traveller sends a message', assertSucceeds(send(A, 'alice').then(id => { firstId = id; })));
+  await check('a second message straight away is refused', assertFails(send(A, 'alice')));
+  await check('a message without the "last sent" time is refused', assertFails(send(B, 'bob', null, false)));
+  await check('a message cannot pretend to be from someone else', assertFails(send(B, 'alice')));
+  await check('signed-out visitors cannot send', assertFails(send(N, 'x')));
+  await check('an unknown kind of message is refused', assertFails(send(B, 'bob', { kind: 'spam' })));
+  await check('an empty message is refused', assertFails(send(B, 'bob', { msg: '' })));
+  await check('a very long message is refused', assertFails(send(B, 'bob', { msg: 'x'.repeat(3001) })));
+  await check('extra fields are refused', assertFails(send(B, 'bob', { trip: 'secret' })));
+  await check('the sender cannot read messages back', assertFails(getDoc(doc(A, 'fb/' + firstId))));
+  await check('other travellers cannot list messages', assertFails(getDocs(collection(B, 'fb'))));
+  await check('other travellers cannot delete a message', assertFails(deleteDoc(doc(B, 'fb/' + firstId))));
+  await check('nobody can make themselves an admin', assertFails(setDoc(doc(B, 'admins/bob'), { name: 'me' })));
+  await check('nobody can see who the admins are', assertFails(getDoc(doc(B, 'admins/owner'))));
+  await check('the owner lists messages', assertSucceeds(getDocs(collection(O, 'fb'))));
+  await check('the owner marks one done', assertSucceeds(updateDoc(doc(O, 'fb/' + firstId), { done: true })));
+  await check('the owner deletes one', assertSucceeds(deleteDoc(doc(O, 'fb/' + firstId))));
 
   console.log('Everything else');
   await check('other collections are closed', assertFails(setDoc(doc(A, 'x/y'), { a: 1 })));
