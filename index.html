@@ -956,6 +956,30 @@ details.adv>summary{min-height:44px}
 .day.past .dh{opacity:1}
 .lnk{min-height:44px;display:inline-flex;align-items:center}
 
+/* the look-around tour: a light shade over the page, the tab bar left bright, one card of words */
+#look{position:fixed;inset:0;z-index:21;display:none}
+#look.on{display:block}
+#look .hole{position:fixed;left:50%;top:-40px;width:0;height:0;border-radius:20px;box-shadow:0 0 0 200vmax rgba(14,22,18,.52);pointer-events:none}
+#look.soft .hole{box-shadow:0 0 0 200vmax rgba(14,22,18,.2)}
+#lookcard{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:26;width:min(560px,calc(100% - 2*max(12px,env(safe-area-inset-left,0px))));background:var(--card);color:var(--ink);border-radius:var(--r);border-top:4px solid var(--a);box-shadow:0 20px 50px -14px rgba(0,0,0,.5),0 0 0 1px var(--line);padding:14px 16px 14px;animation:lookin .35s cubic-bezier(.22,1,.36,1)}
+#lookcard h2{font-size:1.25rem;margin:8px 0 4px}
+#lookcard h2:focus{outline:none}
+#lookcard .row{justify-content:space-between;flex-wrap:nowrap}
+.lookdots{display:flex;gap:5px}
+.lookdots i{width:16px;height:4px;border-radius:4px;background:var(--line)}
+.lookdots i.on{background:var(--a)}
+.lookhint{display:flex;gap:6px;align-items:center;margin:10px 0 0;font-weight:700;color:var(--a)}
+.lookhint svg{width:18px;height:18px;flex:none}
+.lookbtns{display:flex;gap:8px;align-items:center;margin-top:12px}
+.lookbtns .sp{flex:1}
+body[data-look] .nav button{opacity:.38;transition:opacity .2s}
+body[data-look] .nav button[aria-current="page"]{opacity:1}
+body[data-look="days"] .nav [data-v="days"],body[data-look="book"] .nav [data-v="book"],body[data-look="lists"] .nav [data-v="lists"],body[data-look="more"] .nav [data-v="more"]{opacity:1;color:var(--a);box-shadow:0 0 0 2px var(--a);animation:lookpulse 1.5s ease-in-out infinite}
+.card.lookhere{animation:lookhere 1.2s ease-out 2}
+@keyframes lookin{from{opacity:0;transform:translateX(-50%) translateY(14px)}}
+@keyframes lookpulse{50%{box-shadow:0 0 0 7px var(--a-faint)}}
+@keyframes lookhere{30%{box-shadow:0 0 0 5px var(--a-faint),var(--shadow)}}
+@media (prefers-reduced-motion:reduce){#lookcard,.card.lookhere,body[data-look] .nav button{animation:none!important}}
 </style>
 
 <div id="app"></div>
@@ -3675,6 +3699,62 @@ let CPSEEN='';
 async function cpBoot(){if(FAM.mode)return;const h=location.hash||'';
   if(/^#trip-/i.test(h)&&h!==CPSEEN){CPSEEN=h;await cpOpenText(h,true);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}if((location.hash||'')!==h)CPSEEN='';return}
   if(K.joinPrefill&&S.ready&&!S.db&&!K.sheet&&!H.trips.some(t=>t.code===K.joinPrefill))openSheet({type:'needacct',title:'Invite codes need a connection'})}
+
+/* ================= Yonder: the look-around tour =================
+   Offered once on Home after a trip is planned or joined, and always under More.
+   Five stops, one per tab. The person taps each tab themselves to move on, so their thumb learns the way.
+   Nothing here is shared: "seen" is kept per phone, and the tour never changes the trip. */
+const LOOKKEY='yonder.look';
+const LK=(()=>{try{return JSON.parse(localStorage.getItem(LOOKKEY)||'{}')||{}}catch(e){return {}}})();
+function lookSave(){try{localStorage.setItem(LOOKKEY,JSON.stringify(LK))}catch(e){}}
+const LOOKS=[
+ {tab:'home',sel:'.trail',t:'This is Home',b:'Your trip runs in five stages: Dream, Book, Ready, Go and Remember. The card under them always holds your next step, so you never have to hunt for it.'},
+ {tab:'days',t:'Plan: every day, in order',b:'Tap a day to open it, then add stops, places to eat and notes. During the trip, today opens by itself.'},
+ {tab:'book',t:'Bookings: flights, stays and tickets',b:'Everything you have booked on one timeline, with the times, addresses and booking references to hand.'},
+ {tab:'lists',t:'Lists: packing and before you go',b:'Tick things off as you sort them. Your shopping list and loose ideas live here too.'},
+ {tab:'more',t:'More: the rest of your kit',b:'Phrases, money, emergency numbers, tickets and the destination guide. Settings and backup is where you share the trip with the people coming along.'}];
+const LOOK={on:false,i:0,raf:0};
+function lookEls(){let s=document.getElementById('look');
+  if(!s){s=document.createElement('div');s.id='look';s.innerHTML='<div class="hole"></div>';document.body.appendChild(s);
+    const c=document.createElement('div');c.id='lookcard';c.hidden=true;c.setAttribute('role','dialog');c.setAttribute('aria-label','A look around Yonder');document.body.appendChild(c)}
+  return {s,c:document.getElementById('lookcard')}}
+function lookDraw(){const {s,c}=lookEls(),st=LOOKS[LOOK.i],nx=LOOKS[LOOK.i+1],n=LOOKS.length;
+  s.className='on'+(st.sel?'':' soft');c.hidden=false;document.body.dataset.look=nx?nx.tab:'end';
+  c.innerHTML='<div class="row"><span class="eyebrow a">Look around · '+(LOOK.i+1)+' of '+n+'</span><span class="lookdots" aria-hidden="true">'+LOOKS.map((_,k)=>'<i class="'+(k<=LOOK.i?'on':'')+'"></i>').join('')+'</span></div>'+
+   '<h2 id="look-t" tabindex="-1">'+esc(st.t)+'</h2><p style="margin:0">'+esc(st.b)+'</p>'+
+   (nx?'<p class="lookhint">'+ic('down')+'Tap '+esc(NAVT.find(t=>t[0]===nx.tab)[1])+' below to carry on</p>':'')+
+   '<div class="lookbtns">'+(nx?'<button class="btn sm ghost" data-a="lookend">Skip the tour</button>':'')+'<span class="sp"></span>'+(LOOK.i?'<button class="btn sm" data-a="lookback">Back</button>':'')+'<button class="btn sm pri" data-a="looknext">'+(nx?'Next':'Done')+'</button></div>';
+  const t=c.querySelector('#look-t');if(t)try{t.focus({preventScroll:true})}catch(e){}}
+function lookTick(){if(!LOOK.on)return;
+  if(K.ob||K.picker||!H.cur||!T().onboarded||K.sheet||K.full||FAM.mode){lookEnd(false,true);return}
+  const st=LOOKS[LOOK.i],h=document.querySelector('#look .hole'),el=st.sel&&document.querySelector(st.sel);
+  if(h){if(el){const r=el.getBoundingClientRect();h.style.cssText='left:'+(r.left-6)+'px;top:'+(r.top-6)+'px;width:'+(r.width+12)+'px;height:'+(r.height+12)+'px'}else h.style.cssText=''}
+  LOOK.raf=requestAnimationFrame(lookTick)}
+/* On a short screen the card can sit over the part it is describing: scroll that part up into view. */
+function lookFit(){requestAnimationFrame(()=>{if(!LOOK.on)return;const st=LOOKS[LOOK.i],el=st.sel&&document.querySelector(st.sel),c=document.getElementById('lookcard');
+  if(el&&c){const d=el.getBoundingClientRect().bottom+14-c.offsetTop;if(d>0)scrollBy(0,d)}})}
+function lookGo(i){LOOK.i=i;G.ui.tab=LOOKS[i].tab;save();scrollTo(0,0);lookDraw();lookFit()}
+function lookStart(){if(!H.cur||!T().onboarded)return;LOOK.on=true;K.sheet=null;K.full=null;renderLayer();lookGo(0);cancelAnimationFrame(LOOK.raf);lookTick()}
+function lookEnd(done,quiet){LOOK.on=false;cancelAnimationFrame(LOOK.raf);const {s,c}=lookEls();s.className='';c.hidden=true;c.innerHTML='';delete document.body.dataset.look;
+  LK.seen=1;lookSave();if(quiet)return;
+  if(done){G.ui.tab='home';K.lookHere=1;save();scrollTo(0,0);setTimeout(()=>{K.lookHere=0},2600);toast('That’s the tour. Your next step is waiting right here.')}
+  else{render();toast('Tour closed. It is under More whenever you want it.')}}
+Object.assign(A,{lookgo:()=>lookStart(),lookno:()=>{LK.off=1;lookSave();render();toast('No problem. It is under More whenever you want it.')},
+ looknext:()=>{if(LOOK.i<LOOKS.length-1)lookGo(LOOK.i+1);else lookEnd(true)},lookback:()=>{if(LOOK.i>0)lookGo(LOOK.i-1)},lookend:()=>lookEnd(false)});
+/* While the tour runs, only its card and the one tab it points at can be tapped. */
+document.addEventListener('click',ev=>{if(!LOOK.on)return;if(ev.target.closest('#lookcard'))return;
+  const nx=LOOKS[LOOK.i+1],b=ev.target.closest('.nav button');
+  if(b&&nx&&b.dataset.v===nx.tab){setTimeout(()=>{if(LOOK.on){LOOK.i++;lookDraw()}},0);return}
+  ev.stopPropagation();ev.preventDefault()},true);
+document.addEventListener('keydown',ev=>{if(LOOK.on&&ev.key==='Escape'){ev.preventDefault();lookEnd(false)}});
+/* The offer on Home, the glow on the next-step card after the tour, and the way back in under More. */
+{const _vh=vHome;vHome=function(){let h=_vh.apply(this,arguments);const at='<div class="stack" style="margin-top:14px">';
+  if(!LK.seen&&!LK.off&&!LOOK.on)h=h.replace(at,()=>at+'<div class="card a"><div class="eyebrow a">New here?</div><h2 style="margin:4px 0 4px">Take a quick look around</h2><p style="margin:0">Five stops, about a minute. See where everything in your trip lives.</p><div class="btns" style="margin-top:12px"><button class="btn pri" data-a="lookgo">'+ic('compass')+'Show me around</button><button class="btn ghost" data-a="lookno">Not now</button></div></div>');
+  if(K.lookHere)h=h.replace('<div class="card a nextstep">','<div class="card a nextstep lookhere">');
+  return h}}
+SUBS.splice(SUBS.findIndex(x=>x[0]==='settings'),0,['look','Show me around','A one-minute tour of where things are','compass']);
+SH.look=()=>'<div class="card"><p style="margin:0 0 12px">Five stops, about a minute. See where everything in your trip lives.</p><button class="btn pri full" data-a="lookgo">'+ic('compass')+'Show me around</button></div>';
+{const _sub=A.sub;A.sub=function(v){if(v==='look'){lookStart();return}return _sub.apply(this,arguments)}}
 
 if(famParse()){famBoot()}else{
 if(!/^#(join|trip)-/i.test(location.hash||''))entryInit();
