@@ -1,32 +1,23 @@
 # Yonder: notes for Claude
 
-Yonder is the itinerary / trip companion app. Read this file first, then the notes in
-[`docs/memory/`](docs/memory/README.md). They are the project's memory: rely on them, and on the code,
-rather than on what you recall from an earlier conversation.
+Yonder's project memory is kept privately, outside this public repository, in the owner's Claude doc
+"Yonder project memory": https://claude.ai/artifact/MFBYQiARgsKi1U6aoNcBtx
 
 ## Start of every session
 
-1. Read `docs/memory/README.md` (the index), then open every note that bears on the task.
+1. Read that doc with the Claude Docs tools. Rely on it and on the code, not on recall.
 2. Check a note against the code before acting on it. If they disagree, the code wins: fix the note.
+3. If the doc cannot be opened from this session, say so to the owner instead of guessing.
 
 ## End of every piece of work
 
-Update the memory in the same commit as the change:
+Record what was learned in the matching section of the doc (architecture, decisions, gotchas,
+roadmap, owner preferences), dated YYYY-MM-DD.
 
-- A decision and its reason -> `docs/memory/decisions.md`
-- How something works that is not obvious from the code -> `docs/memory/architecture.md`
-- A trap that cost time -> `docs/memory/gotchas.md`
-- What is planned, in progress or parked -> `docs/memory/roadmap.md`
-- How the owner wants things done -> `docs/memory/preferences.md`
+## Keep it out of the repository
 
-Add a new file for a new subject and list it in the index. Keep notes short, dated (YYYY-MM-DD) and
-current: correct or delete a line that is no longer true instead of adding a contradicting one.
-
-## What never goes in here
-
-This repository is public and GitHub Pages serves every file in it. Never write names, contact
-details, trip contents, invite codes, keys, tokens or anything else private into these notes or
-anywhere else in the repository.
+This repository is public and GitHub Pages serves every file in it. Do not write project notes,
+names, trip contents, invite codes, keys or tokens into the repository.
 
 ## Working rules
 
