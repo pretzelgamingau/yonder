@@ -2147,21 +2147,21 @@ Object.assign(S,{tab:uid('tab'),rem:{},mine:{},retryN:0,
   push(){if(!this.db||!this.code||this.code!==H.cur||this.can===false)return;let any=false;SHARED.forEach(k=>{const j=JSON.stringify(G[k]);if(j!==this.last[k]){this.dirty[k]=1;any=true}});if(!any)return;
    if(this.on&&!this.netDown){clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),700)}else this.set('pending')},
   retry(ms){clearTimeout(this.retryT);this.retryN++;const d=ms||Math.min(60000,2500*Math.pow(2,this.retryN-1));this.retryT=setTimeout(()=>{if(this.on)this.flush();else if(H.cur&&this.db)this.open(H.cur)},d)},
-  async writeBak(data){const col=this.db.collection('t').doc(this.code).collection('b');for(const k of SHARED){const ref=col.doc(k);const sn=await tmo(ref.get(),8000);if(!sn.exists)await tmo(ref.set({j:JSON.stringify(data[k]),at:Date.now()}),10000)}},
+  async writeBak(data){const col=this.db.collection('t').doc(this.code).collection('b');await Promise.all(SHARED.map(async k=>{const ref=col.doc(k);const sn=await tmo(ref.get(),8000);if(!sn.exists)await tmo(ref.set({j:JSON.stringify(data[k]),at:Date.now()}),10000)}))},
   async flush(){if(!this.on||this.can===false||!G.trip.onboarded||this.netDown)return;
    if(this.flushing){this.again=true;return}this.flushing=true;clearTimeout(this.retryT);
    const code=this.code,col=this.col;let merged=false,failed=null,big=false;
-   if(this.bak){try{await this.writeBak(this.bak);this.bak=null}catch(e){}}
    if(Object.keys(this.dirty).length)this.set('saving');
-   try{for(const k of Object.keys(this.dirty)){if(this.code!==code)break;const ref=col.doc(k);
+   try{const rs=await Promise.allSettled(Object.keys(this.dirty).map(async k=>{if(this.code!==code)return;const ref=col.doc(k);
      if(typeof ref.acquire==='function'){try{const lk=this.db.collection('t').doc(code).collection('l').doc(k);for(let n=0;n<8;n++){const r=await tmo(lk.acquire({holder:this.tab,ttlMs:6000}),5000);if(r&&r.acquired)break;await sleep(300+Math.random()*300)}}catch(e){}}
      const sn=await tmo(ref.get(),10000);const v=sn&&sn.exists&&sn.data();const rj=v&&typeof v.j==='string'?v.j:null;let lj=JSON.stringify(G[k]);
      if(rj!=null&&rj!==this.last[k]&&rj!==lj){G[k]=merge3(this.last[k]!=null?JSON.parse(this.last[k]):undefined,G[k],JSON.parse(rj));lj=JSON.stringify(G[k]);merged=true}
      if(lj.length>250000)big=true;
      const wb=rj!=null?rj:(this.last[k]!=null?this.last[k]:'null');
      if(rj!==lj){await tmo(ref.set({j:lj,at:Date.now()}),12000);this.mine[k]={base:wb,w:lj,at:Date.now()}}
-     this.last[k]=lj;if(JSON.stringify(G[k])===lj)delete this.dirty[k];this.hadData=true}}
+     this.last[k]=lj;if(JSON.stringify(G[k])===lj)delete this.dirty[k];this.hadData=true}));const bad=rs.find(r=>r.status==='rejected');if(bad)throw bad.reason}
    catch(e){failed=e||{}}
+   if(this.bak&&!failed){try{await this.writeBak(this.bak);this.bak=null}catch(e){}}
    this.flushing=false;this.saveBase();
    if(merged){G=fix(G);try{localStorage.setItem(tkey(H.cur),JSON.stringify(G))}catch(e){}softRender()}
    if(failed){const c=failed.code;

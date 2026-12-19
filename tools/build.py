@@ -16,6 +16,18 @@ app = (ROOT / 'src' / 'app.html').read_text(encoding='utf-8')
 web = (ROOT / 'src' / 'web.js').read_text(encoding='utf-8')
 
 CHANGES = [
+    # Saving: send every part of the trip at once. The app saves one part at a time, which is
+    # fine on claude.ai but means 70+ round trips in a row to Firebase on a first save.
+    ("async writeBak(data){const col=this.db.collection('t').doc(this.code).collection('b');for(const k of SHARED){const ref=col.doc(k);const sn=await tmo(ref.get(),8000);if(!sn.exists)await tmo(ref.set({j:JSON.stringify(data[k]),at:Date.now()}),10000)}}",
+     "async writeBak(data){const col=this.db.collection('t').doc(this.code).collection('b');await Promise.all(SHARED.map(async k=>{const ref=col.doc(k);const sn=await tmo(ref.get(),8000);if(!sn.exists)await tmo(ref.set({j:JSON.stringify(data[k]),at:Date.now()}),10000)}))}", 1),
+    ("try{for(const k of Object.keys(this.dirty)){if(this.code!==code)break;const ref=col.doc(k);",
+     "try{const rs=await Promise.allSettled(Object.keys(this.dirty).map(async k=>{if(this.code!==code)return;const ref=col.doc(k);", 1),
+    ("this.last[k]=lj;if(JSON.stringify(G[k])===lj)delete this.dirty[k];this.hadData=true}}\n   catch(e){failed=e||{}}",
+     "this.last[k]=lj;if(JSON.stringify(G[k])===lj)delete this.dirty[k];this.hadData=true}));const bad=rs.find(r=>r.status==='rejected');if(bad)throw bad.reason}\n   catch(e){failed=e||{}}\n   if(this.bak&&!failed){try{await this.writeBak(this.bak);this.bak=null}catch(e){}}", 1),
+    # The safety copy of what was on this phone is written after the trip itself, so friends can join sooner.
+    ("   if(this.bak){try{await this.writeBak(this.bak);this.bak=null}catch(e){}}\n   if(Object.keys(this.dirty).length)this.set('saving');",
+     "   if(Object.keys(this.dirty).length)this.set('saving');", 1),
+
     # Links the app makes (family pages, trip copies) point at this site.
     ("const APP_URL='https://claude.ai/artifact/1k6roeStoRCpvLXBTmUffJ';",
      "const APP_URL=window.YONDER_WEB?location.origin+location.pathname:'https://claude.ai/artifact/1k6roeStoRCpvLXBTmUffJ';", 1),
