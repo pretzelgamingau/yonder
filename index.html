@@ -24,7 +24,7 @@
 (function () {
   if (window.claude && typeof window.claude.use === 'function') return;
   window.YONDER_WEB = true;
-  window.YONDER_VER = 'web 2026-12-19';
+  window.YONDER_VER = 'web 2026-12-20';
 
   var CFG = {
     apiKey: 'AIzaSyDz2phKdDVguB9glkJI20seNJCd6-hY2PA',
@@ -956,6 +956,28 @@ details.adv>summary{min-height:44px}
 .day.past .dh{opacity:1}
 .lnk{min-height:44px;display:inline-flex;align-items:center}
 
+/* the map on Home: the trip's own cities, tinted by a region kit */
+.ymap{position:relative;margin-top:16px;border-radius:22px;overflow:hidden;box-shadow:var(--shadow);height:max(300px,19rem);background:var(--ysea)}
+.ymap>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ymap .ymt{position:absolute;left:16px;top:14px;display:flex;flex-direction:column;max-width:62%;text-shadow:0 0 10px var(--ysea),0 0 10px var(--ysea)}
+.ymap .ymt .eyebrow{color:#1c2420}
+.ymap .ymt .big{font-family:var(--display);font-weight:800;font-size:1.9rem;line-height:1.05;letter-spacing:-.02em;color:#1c2420}
+.ymap .ymt .small{color:#2d3833;font-weight:600}
+.ymap .ymchip{position:absolute;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.93);color:#1c2420;border-radius:13px;padding:6px 11px;font-size:.8rem;font-weight:600;box-shadow:0 4px 14px -8px rgba(0,0,0,.45)}
+.ymap .ymchip b{color:var(--ya)}
+.ymap .ymchip.pct{right:12px;top:12px}
+.ymap .ymchip.bloom{position:static;align-self:flex-start;margin-top:6px;padding:3px 11px 3px 6px;text-shadow:none}
+.ystamps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:12px}
+.ystamps button{background:none;border:0;padding:2px 0;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--ink);cursor:pointer;font:inherit}
+.ystamps .st{width:52px;height:52px;border-radius:50%;border:2px solid var(--b);outline:1px solid var(--b);outline-offset:-6px;color:var(--b);background:var(--card);display:grid;place-items:center;font-size:.6rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;transform:rotate(-5deg)}
+.ystamps li:nth-child(even) .st{transform:rotate(4deg)}
+.ystamps .now .st{border-color:var(--a);outline-color:var(--a);color:var(--a);transform:none;box-shadow:0 0 0 4px var(--a-faint)}
+.ystamps .todo .st{border-style:dashed;border-color:var(--muted);outline:0;color:var(--muted);background:transparent;transform:none}
+.ystamps .ws{font-size:.72rem;color:var(--muted);font-weight:600}
+.ystamps .now .ws{color:var(--a)}
+.ystamps ol{display:contents;list-style:none;margin:0;padding:0}
+.ystamps li{display:block}
+.ystamps li button{width:100%}
 /* the look-around tour: a light shade over the page, the tab bar left bright, one card of words */
 #look{position:fixed;inset:0;z-index:21;display:none}
 #look.on{display:block}
@@ -3755,6 +3777,127 @@ document.addEventListener('keydown',ev=>{if(LOOK.on&&ev.key==='Escape'){ev.preve
 SUBS.splice(SUBS.findIndex(x=>x[0]==='settings'),0,['look','Show me around','A one-minute tour of where things are','compass']);
 SH.look=()=>'<div class="card"><p style="margin:0 0 12px">Five stops, about a minute. See where everything in your trip lives.</p><button class="btn pri full" data-a="lookgo">'+ic('compass')+'Show me around</button></div>';
 {const _sub=A.sub;A.sub=function(v){if(v==='look'){lookStart();return}return _sub.apply(this,arguments)}}
+
+/* ================= Yonder: the map on Home =================
+   Home opens on a small map of the trip. The fog clears as the trip gets ready and as it is travelled.
+   The map is drawn from the trip's own cities; a region kit (chosen from the country) only tints it:
+   colours, the plant in the bloom chip, the shapes scattered on the land and one landmark per city.
+   Nothing here is stored or shared, and no pictures are loaded, so it works with no signal. */
+const YMAP_ON=true;
+function yRng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function yHash(s){let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+const YKITS={
+ classic:{accent:'#c4374a',land:'#cfe3c6',land2:'#b3d2a6',shore:'#eef3df',sea:'#cfe4ec',deep:'#a9cfdd',terrain:['pine','hill','hill'],plant:'fern',lm:['sail','lighthouse']},
+ eastasia:{accent:'#c4374a',land:'#cfe3c6',land2:'#b3d2a6',shore:'#eef3df',sea:'#cfe4ec',deep:'#a9cfdd',terrain:['blossom','pine','hill'],plant:'blossom',lm:['torii','pagoda']},
+ med:{accent:'#1f5fa8',land:'#e9dcb8',land2:'#d9c48e',shore:'#f6efd8',sea:'#bfe0ee',deep:'#93c8e0',terrain:['cypress','roof','hill'],plant:'bougainvillea',lm:['lighthouse','dome']},
+ europe:{accent:'#7a4a8a',land:'#d3e2bf',land2:'#b9d0a2',shore:'#eef2df',sea:'#c6dde8',deep:'#a3c6d8',terrain:['pine','roof','hill'],plant:'lupin',lm:['dome','lighthouse']},
+ nordic:{accent:'#17787d',land:'#d5ddd9',land2:'#b9c6c2',shore:'#eef2f1',sea:'#b9d3df',deep:'#93b6c8',terrain:['peak','pine','rock'],plant:'lupin',lm:['turf','geyser']},
+ namerica:{accent:'#2f6f8f',land:'#d2dfc0',land2:'#b6cba2',shore:'#eef1dd',sea:'#c2dbe8',deep:'#9cc3d8',terrain:['pine','peak','hill'],plant:'fern',lm:['lighthouse','volcano']},
+ latin:{accent:'#c0277a',land:'#e6dfa8',land2:'#d3c97f',shore:'#f5f0cf',sea:'#a9e0de',deep:'#7fcfd0',terrain:['cactus','palm','hill'],plant:'marigold',lm:['pyramid','casas']},
+ tropics:{accent:'#0f8a7a',land:'#cfe6b4',land2:'#b2d596',shore:'#f6efd0',sea:'#a6e0e6',deep:'#7dcbd8',terrain:['palm','fern','hill'],plant:'protea',lm:['hut','sail']},
+ desert:{accent:'#b0672a',land:'#eadbb0',land2:'#dcc68c',shore:'#f6eed3',sea:'#bfe0e6',deep:'#98c9d6',terrain:['palm','rock','hill'],plant:'marigold',lm:['dome','pyramid']},
+ oceania:{accent:'#0f7a6b',land:'#c9e2b8',land2:'#a9cf97',shore:'#f3ecd0',sea:'#a8dcea',deep:'#7cc4dc',terrain:['fern','peak','palm'],plant:'fern',lm:['volcano','sail']},
+ africa:{accent:'#b5541a',land:'#ead9a4',land2:'#dcc27f',shore:'#f5ecc9',sea:'#b6dbe4',deep:'#8fc4d4',terrain:['acacia','hill','rock'],plant:'protea',lm:['hut','baobab']}};
+const YREG={
+ eastasia:'japan|china|south korea|korea|taiwan|hong kong|mongolia|macau',
+ tropics:'thailand|vietnam|indonesia|malaysia|singapore|philippines|cambodia|laos|myanmar|sri lanka|maldives|fiji|samoa|tonga|vanuatu|cook islands|french polynesia|india|nepal|bangladesh|bhutan|jamaica|bahamas|barbados|dominican republic|cuba|puerto rico',
+ med:'portugal|spain|italy|greece|croatia|malta|cyprus|turkey|türkiye|montenegro|albania|slovenia',
+ europe:'france|germany|united kingdom|uk|england|scotland|wales|ireland|netherlands|belgium|austria|switzerland|czechia|czech republic|poland|hungary|romania|bulgaria|slovakia|luxembourg|serbia|estonia|latvia|lithuania',
+ nordic:'iceland|norway|sweden|finland|denmark|greenland|faroe islands',
+ namerica:'united states|usa|canada',
+ latin:'mexico|peru|brazil|argentina|chile|colombia|ecuador|bolivia|costa rica|guatemala|panama|uruguay|belize|honduras|nicaragua|paraguay|venezuela',
+ desert:'egypt|morocco|jordan|united arab emirates|uae|saudi arabia|oman|qatar|tunisia|israel|bahrain|kuwait|algeria|lebanon',
+ oceania:'australia|new zealand|papua new guinea',
+ africa:'kenya|tanzania|south africa|uganda|rwanda|botswana|namibia|zambia|zimbabwe|ethiopia|ghana|nigeria|senegal|madagascar|mozambique|malawi'};
+function yKit(){const n=cinfo(countryOf(G.cities[0]||{})).name.toLowerCase();for(const k in YREG)if(YREG[k].split('|').includes(n))return k;return 'classic'}
+/* where well-known cities really are, so the map keeps their shape; a trip with any other city gets a tidy winding route instead */
+const YCITY={tokyo:[35.7,139.7],kyoto:[35,135.8],osaka:[34.7,135.5],hiroshima:[34.4,132.5],nara:[34.7,135.8],sapporo:[43.1,141.4],seoul:[37.6,127],busan:[35.2,129.1],beijing:[39.9,116.4],shanghai:[31.2,121.5],'hong kong':[22.3,114.2],taipei:[25,121.6],bangkok:[13.8,100.5],'chiang mai':[18.8,99],phuket:[7.9,98.4],hanoi:[21,105.8],'ho chi minh city':[10.8,106.7],'hoi an':[15.9,108.3],singapore:[1.35,103.8],'kuala lumpur':[3.1,101.7],bali:[-8.4,115.2],delhi:[28.6,77.2],mumbai:[19.1,72.9],jaipur:[26.9,75.8],london:[51.5,-0.1],edinburgh:[55.95,-3.2],dublin:[53.35,-6.3],paris:[48.9,2.35],nice:[43.7,7.3],lyon:[45.8,4.8],amsterdam:[52.4,4.9],brussels:[50.85,4.35],berlin:[52.5,13.4],munich:[48.1,11.6],vienna:[48.2,16.4],prague:[50.1,14.4],budapest:[47.5,19],zurich:[47.4,8.5],rome:[41.9,12.5],florence:[43.8,11.3],venice:[45.4,12.3],milan:[45.5,9.2],naples:[40.9,14.3],madrid:[40.4,-3.7],barcelona:[41.4,2.2],seville:[37.4,-6],lisbon:[38.7,-9.1],porto:[41.2,-8.6],faro:[37,-7.9],athens:[38,23.7],santorini:[36.4,25.4],istanbul:[41,29],dubrovnik:[42.65,18.1],split:[43.5,16.4],reykjavik:[64.1,-21.9],vik:[63.4,-19],akureyri:[65.7,-18.1],oslo:[59.9,10.75],bergen:[60.4,5.3],stockholm:[59.3,18.1],copenhagen:[55.7,12.6],helsinki:[60.2,24.9],'new york':[40.7,-74],boston:[42.4,-71.1],washington:[38.9,-77],chicago:[41.9,-87.6],'los angeles':[34.1,-118.2],'san francisco':[37.8,-122.4],'las vegas':[36.2,-115.1],seattle:[47.6,-122.3],miami:[25.8,-80.2],honolulu:[21.3,-157.9],vancouver:[49.3,-123.1],toronto:[43.7,-79.4],montreal:[45.5,-73.6],banff:[51.2,-115.6],'mexico city':[19.4,-99.1],oaxaca:[17.1,-96.7],tulum:[20.2,-87.5],cancun:[21.2,-86.8],havana:[23.1,-82.4],lima:[-12,-77],cusco:[-13.5,-72],bogota:[4.7,-74.1],'rio de janeiro':[-22.9,-43.2],'buenos aires':[-34.6,-58.4],santiago:[-33.4,-70.7],cairo:[30,31.2],marrakech:[31.6,-8],dubai:[25.2,55.3],petra:[30.3,35.4],nairobi:[-1.3,36.8],'maasai mara':[-1.5,35.1],mombasa:[-4,39.7],'cape town':[-33.9,18.4],johannesburg:[-26.2,28],zanzibar:[-6.2,39.2],sydney:[-33.9,151.2],melbourne:[-37.8,145],brisbane:[-27.5,153],cairns:[-16.9,145.8],perth:[-32,115.9],auckland:[-36.8,174.8],wellington:[-41.3,174.8],queenstown:[-45,168.7],christchurch:[-43.5,172.6],rotorua:[-38.1,176.3]};
+const YG = {
+  blossom: c => `<path d="M0 6v-7" stroke="#7a5a44" stroke-width="1.6"/><circle cy="-5" r="5.5" fill="#f2b8c0"/><circle cx="-3.5" cy="-2" r="3.6" fill="#f6ccd2"/><circle cx="3.5" cy="-2.5" r="3.6" fill="#eba3ae"/>`,
+  pine: c => `<path d="M0 7v-4" stroke="#6b4f3a" stroke-width="1.6"/><path d="M0-9l5 7h-10zM0-4l6 8h-12z" fill="#3f7a5f"/>`,
+  hill: c => `<path d="M-9 4q9-12 18 0z" fill="rgba(60,90,70,.22)"/>`,
+  cypress: c => `<path d="M0 7v-3" stroke="#6b4f3a" stroke-width="1.6"/><ellipse cy="-3" rx="2.6" ry="8" fill="#4f7d4a"/>`,
+  roof: c => `<rect x="-5" y="-1" width="10" height="6" fill="#fbf6ea"/><path d="M-6.5-1l6.500-5 6.500 5z" fill="#c8623a"/>`,
+  peak: c => `<path d="M-10 6l10-15 10 15z" fill="#8fa3a1"/><path d="M-3.300-4l3.300-5 3.300 5-1.800 1.600-1.500-1.800-1.500 1.800z" fill="#fff"/>`,
+  rock: c => `<path d="M-6 4l2-6 5-2 5 5v3z" fill="rgba(70,80,84,.4)"/>`,
+  cactus: c => `<path d="M0 7v-13M-4 1v-4M4 2v-6M-4 1h4M4 2h-4" stroke="#3f8a55" stroke-width="2.600" stroke-linecap="round" fill="none"/>`,
+  palm: c => `<path d="M0 7q1-6 0-10" stroke="#7a5a3a" stroke-width="1.6" fill="none"/><path d="M0-3q-6-4-9 0M0-3q6-4 9 0M0-3q-3-7-7-6M0-3q3-7 7-6" stroke="#2f8a5a" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  fern: c => `<path d="M0 7q0-8 0-14M0-1q-5-1-7-5M0-1q5-1 7-5M0 3q-4 0-6-3M0 3q4 0 6-3" stroke="#2f7d4f" stroke-width="1.800" fill="none" stroke-linecap="round"/>`,
+  acacia: c => `<path d="M0 7v-8M0-1l-5-3M0-1l5-3" stroke="#6b4f3a" stroke-width="1.500" fill="none"/><ellipse cy="-6" rx="9" ry="3" fill="#6f8a3f"/>`
+};
+const YLM = {
+  pagoda: `<path d="M-2 14h4v-30h-4z" fill="#8a3a2e"/><path d="M-13 14h26l-4-5h-18zM-11 5h22l-3.500-5h-15zM-9-4h18l-3-5h-12zM-6-13h12l-6-7z" fill="#c4473d"/><rect x="-5" y="9" width="10" height="5" fill="#fbf6ea"/>`,
+  torii: `<path d="M-13-12q13 4 26 0l1 4q-14 4-28 0zM-10-3h20v3h-20z" fill="#c4374a"/><path d="M-8-8h3.500v22h-3.500zM4.500-8h3.500v22h-3.500z" fill="#c4374a"/>`,
+  lighthouse: `<path d="M-5 14l2-24h6l2 24z" fill="#fbf6ea"/><path d="M-4.200 4h8.400l.400 5h-9.200zM-3.400-6h6.800l.300 4h-7.400z" fill="#c8623a"/><rect x="-4" y="-15" width="8" height="5" fill="#33414a"/><path d="M-5-15l5-5 5 5z" fill="#c8623a"/>`,
+  dome: `<rect x="-11" y="0" width="22" height="14" fill="#fbf6ea"/><path d="M-9 0a9 9 0 0 1 18 0z" fill="#3f78b8"/><path d="M0-9v-6M-3-12h6" stroke="#33414a" stroke-width="1.600"/><rect x="-3" y="6" width="6" height="8" fill="#3f78b8"/>`,
+  turf: `<path d="M-14 14l7-12 7 12zM0 14l7-14 7 14z" fill="#5f8a4f"/><path d="M-9 14v-5h4v5zM5 14v-6h4v6z" fill="#3a2f28"/>`,
+  geyser: `<path d="M-9 14q9-6 18 0z" fill="#8fa3a1"/><path d="M0 8q-5-10-2-22M0 8q5-10 2-22M0 8v-24" stroke="#fff" stroke-width="2.600" fill="none" stroke-linecap="round"/>`,
+  pyramid: `<path d="M-15 14l4-7h3l2-6h3l1.500-6h3l1.500 6h3l2 6h3l4 7z" fill="#c9a66b"/><path d="M-1.500 14v-19h3v19z" fill="#a8854f"/>`,
+  casas: `<rect x="-14" y="2" width="9" height="12" fill="#e2578c"/><rect x="-5" y="-2" width="9" height="16" fill="#f0a13a"/><rect x="4" y="3" width="10" height="11" fill="#3fa7a0"/><path d="M-12 14v-5h3v5zM-2 14v-6h3v6zM7 14v-5h3v5z" fill="#3a2f28"/>`,
+  volcano: `<path d="M-15 14l10-22h10l10 22z" fill="#7d8f86"/><path d="M-5-8h10l2 5-3-1.500-2 2.500-2-2.500-3 1.500z" fill="#fff"/>`,
+  sail: `<path d="M-10 9h20l-4 5h-12z" fill="#7a4a2a"/><path d="M0 8v-22l10 22zM-1 8v-16l-8 16z" fill="#fff"/>`,
+  hut: `<rect x="-8" y="2" width="16" height="12" rx="2" fill="#c98f52"/><path d="M-12 3l12-14 12 14z" fill="#8a6a3a"/><rect x="-2.500" y="7" width="5" height="7" fill="#3a2f28"/>`,
+  baobab: `<path d="M-4 14q1-12-1-20h10q-2 8-1 20z" fill="#8a6a4a"/><path d="M0-6q-8-2-11-8M0-6q8-2 11-8M0-6q-3-6-4-11M0-6q3-6 4-11" stroke="#8a6a4a" stroke-width="2.200" fill="none" stroke-linecap="round"/><g fill="#6f8a3f"><circle cx="-11" cy="-15" r="3.500"/><circle cx="11" cy="-15" r="3.500"/><circle cx="-4" cy="-18" r="3.500"/><circle cx="4" cy="-18" r="3.500"/></g>`
+};
+const YPLANT = {
+  blossom: '<path d="M-10 10q8-8 18-16" stroke="#7a5a44" stroke-width="1.800" fill="none"/><g fill="#f2a6b2"><circle cx="-2" cy="-1" r="4"/><circle cx="6" cy="-8" r="4.500"/><circle cx="-7" cy="5" r="3"/></g><g fill="#fff"><circle cx="-2" cy="-1" r="1.200"/><circle cx="6" cy="-8" r="1.300"/></g>',
+  bougainvillea: '<path d="M-10 10q9-6 18-18" stroke="#4f7d4a" stroke-width="1.800" fill="none"/><g fill="#c0398f"><path d="M-3 0l4-6 3 6-3.500 3z"/><path d="M4-7l4-5 2 6-3 2z"/><path d="M-8 6l3-4 2 4-2.500 2z"/></g>',
+  lupin: '<path d="M0 12v-10" stroke="#4f7d4a" stroke-width="1.800"/><g fill="#7a5bc0"><ellipse cy="-9" rx="2" ry="3"/><ellipse cx="-2.500" cy="-4.500" rx="2.600" ry="3"/><ellipse cx="2.500" cy="-4.500" rx="2.600" ry="3"/><ellipse cx="-3" cy="0.500" rx="3" ry="3"/><ellipse cx="3" cy="0.500" rx="3" ry="3"/></g>',
+  marigold: '<g fill="#f08a1c"><circle r="9"/></g><g fill="#f6a93a">' + Array.from({ length: 10 }, (_, i) => `<circle cx="${Math.cos(i * .628) * 6.500}" cy="${Math.sin(i * .628) * 6.500}" r="3.200"/>`).join('') + '</g><circle r="3.500" fill="#d9690f"/>',
+  fern: '<path d="M0 12q0-10 0-22M0-6q-6 0-8-5M0-6q6 0 8-5M0 0q-7 1-9-4M0 0q7 1 9-4M0 6q-5 1-7-2M0 6q5 1 7-2" stroke="#2f7d4f" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  protea: '<path d="M0 12v-8" stroke="#4f7d4a" stroke-width="1.800"/><g fill="#d9577a"><path d="M0 4l-8-10 4 1 1-6 3 5 3-5 1 6 4-1z"/></g><circle cy="-3" r="3" fill="#f6d2c0"/>'
+};
+
+const YMEMO={k:'',h:''};
+function yMapSvg(cities,shown,kit,name){
+  const key=JSON.stringify([cities.map(c=>c.name),shown,kit,name]);if(YMEMO.k===key)return YMEMO.h;
+  const k=YKITS[kit],r=yRng(yHash(name+cities.map(c=>c.name).join('|'))),W=390,H=300,n=cities.length;
+  const ll=cities.map(c=>YCITY[String(c.name||'').trim().toLowerCase()]);let P;
+  if(n>1&&ll.every(Boolean)){const la=ll.map(c=>c[0]),lo=ll.map(c=>c[1]*Math.cos(c[0]*Math.PI/180));
+    const s=Math.min(250/Math.max(.4,Math.max(...lo)-Math.min(...lo)),96/Math.max(.4,Math.max(...la)-Math.min(...la)));
+    const cx=(Math.max(...lo)+Math.min(...lo))/2,cy=(Math.max(...la)+Math.min(...la))/2;P=cities.map((c,i)=>({n:c.name,x:205+(lo[i]-cx)*s,y:200-(la[i]-cy)*s}))}
+  else P=cities.map((c,i)=>({n:c.name,x:n<2?215:75+250*i/(n-1),y:200+(n<2?0:(i%2?-1:1)*34+(r()-.5)*16)}));
+  for(let q=0;q<40;q++)for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const dx=P[j].x-P[i].x,dy=P[j].y-P[i].y,d=Math.hypot(dx,dy)||1,min=n>5?52:74;if(d<min){const m=(min-d)/2;P[i].x-=dx/d*m;P[i].y-=dy/d*m;P[j].x+=dx/d*m;P[j].y+=dy/d*m}}
+  P.forEach(p=>{p.x=Math.min(332,Math.max(58,p.x));p.y=Math.min(250,Math.max(150,p.y))});
+  const blobs=[];P.forEach((p,i)=>{blobs.push([p.x,p.y,44+r()*14]);const q=P[i+1];if(q)for(let t=.25;t<1;t+=.25)blobs.push([p.x+(q.x-p.x)*t+(r()-.5)*34,p.y+(q.y-p.y)*t+(r()-.5)*34,32+r()*16])});
+  for(let i=0;i<5;i++){const b=blobs[Math.floor(r()*blobs.length)];blobs.push([b[0]+(r()-.5)*80,b[1]+(r()-.5)*70,20+r()*18])}
+  const inLand=(x,y)=>blobs.some(b=>Math.hypot(x-b[0],y-b[1])<b[2]-9),sd=yHash(name)%997,u='ym';
+  let h='<defs><filter id="'+u+'c" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 26 -11"/><feTurbulence type="fractalNoise" baseFrequency=".024" numOctaves="3" seed="'+sd+'" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="22" xChannelSelector="R" yChannelSelector="G"/></filter>'+
+   '<filter id="'+u+'f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 -8"/><feGaussianBlur stdDeviation="1.4"/></filter><filter id="'+u+'h"><feGaussianBlur stdDeviation="14"/></filter>'+
+   '<radialGradient id="'+u+'d" cx="50%" cy="58%" r="75%"><stop offset="0" stop-color="'+k.sea+'"/><stop offset="1" stop-color="'+k.deep+'"/></radialGradient></defs><rect width="'+W+'" height="'+H+'" fill="url(#'+u+'d)"/>';
+  for(let i=0;i<12;i++)h+='<path d="M'+(r()*370).toFixed(0)+' '+(70+r()*220).toFixed(0)+'q5-4 10 0t10 0" fill="none" stroke="#fff" stroke-width="1.5" opacity=".5" stroke-linecap="round"/>';
+  const circ=(g,col)=>blobs.map(b=>'<circle cx="'+b[0].toFixed(1)+'" cy="'+b[1].toFixed(1)+'" r="'+Math.max(4,b[2]+g).toFixed(1)+'" fill="'+col+'"/>').join('');
+  h+='<g filter="url(#'+u+'h)" opacity=".75">'+circ(18,'#fff')+'</g><g filter="url(#'+u+'c)">'+circ(6,k.shore)+'</g><g filter="url(#'+u+'c)">'+circ(0,k.land)+'</g>';
+  h+='<g filter="url(#'+u+'c)" opacity=".5">'+blobs.filter((_,i)=>i%3===1).map(b=>'<circle cx="'+(b[0]+7).toFixed(1)+'" cy="'+(b[1]+5).toFixed(1)+'" r="'+(b[2]*.55).toFixed(1)+'" fill="'+k.land2+'"/>').join('')+'</g>';
+  const pts=[];let tries=0;while(pts.length<44&&tries++<1100){const x=14+r()*362,y=110+r()*180;if(!inLand(x,y)||P.some(p=>Math.hypot(x-p.x,y-p.y)<34)||pts.some(q=>Math.hypot(x-q[0],y-q[1])<15))continue;pts.push([x,y,k.terrain[Math.floor(r()*r()*k.terrain.length)]])}
+  pts.sort((a,b)=>a[1]-b[1]);h+=pts.map(p=>'<g transform="translate('+p[0].toFixed(1)+' '+p[1].toFixed(1)+')">'+YG[p[2]]()+'</g>').join('');
+  if(n>1){let d='M'+P[0].x.toFixed(1)+' '+P[0].y.toFixed(1);for(let i=1;i<n;i++){const a=P[i-1],b=P[i];d+=' Q'+((a.x+b.x)/2+(b.y-a.y)*.18).toFixed(1)+' '+((a.y+b.y)/2-(b.x-a.x)*.18).toFixed(1)+' '+b.x.toFixed(1)+' '+b.y.toFixed(1)}
+    h+='<path d="'+d+'" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75"/><path d="'+d+'" fill="none" stroke="'+k.accent+'" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>'}
+  h+=P.map((p,i)=>'<g transform="translate('+(p.x+(i%2?-30:30)).toFixed(1)+' '+(p.y-24).toFixed(1)+')">'+YLM[k.lm[i%2]]+'</g>').join('');
+  for(let i=0,c=0;i<60&&c<2;i++){const x=24+r()*342,y=80+r()*200;if(blobs.some(b=>Math.hypot(x-b[0],y-b[1])<b[2]+30))continue;c++;h+='<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+') scale(.55)">'+YLM.sail+'</g>'}
+  h+=P.map((p,i)=>{if(i<shown)return '';const pf=Array.from({length:8},()=>[p.x+(r()-.5)*78,p.y-6+(r()-.5)*62,17+r()*16]);
+    return '<g filter="url(#'+u+'h)" opacity=".45">'+pf.map(c=>'<circle cx="'+c[0].toFixed(1)+'" cy="'+(c[1]+7).toFixed(1)+'" r="'+c[2].toFixed(1)+'" fill="'+k.deep+'"/>').join('')+'</g><g filter="url(#'+u+'f)" opacity=".96">'+pf.map(c=>'<circle cx="'+c[0].toFixed(1)+'" cy="'+c[1].toFixed(1)+'" r="'+c[2].toFixed(1)+'" fill="#fff"/>').join('')+'</g>'}).join('');
+  h+=P.map((p,i)=>{const col=i<shown?k.accent:'#7d8882',w=String(p.n).length*6.6+16;
+    return '<g transform="translate('+p.x.toFixed(1)+' '+p.y.toFixed(1)+')"><path d="M0 0c-7-9-11-13-11-19a11 11 0 0 1 22 0c0 6-4 10-11 19z" fill="'+col+'"/><circle cy="-19" r="4" fill="#fff"/><rect x="'+(-w/2).toFixed(1)+'" y="4" width="'+w.toFixed(1)+'" height="20" rx="7" fill="#fff"/><text y="18" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#1c2420">'+esc(p.n)+'</text></g>'}).join('');
+  h+='<rect width="'+W+'" height="150" fill="url(#'+u+'t)"/><defs><linearGradient id="'+u+'t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+k.sea+'"/><stop offset=".5" stop-color="'+k.sea+'" stop-opacity=".8"/><stop offset="1" stop-color="'+k.sea+'" stop-opacity="0"/></linearGradient></defs>';
+  YMEMO.k=key;YMEMO.h=h;return h}
+/* How much of the map is clear. Before leaving it follows the Dream, Book and Ready steps; on the trip it follows the days; afterwards it is all clear. */
+function yProgress(j,ds,cur){const n=Math.max(1,G.cities.length);
+  if(j.phase==='after')return {f:1,shown:n};
+  if(j.phase==='during'){const i=cur?cur.i:0,ci=cur?Math.max(0,G.cities.findIndex(c=>c.id===cur.city)):0;return {f:(i+1)/Math.max(1,ds.length),shown:Math.min(n,ci+1)}}
+  const pre=j.stages.slice(0,3),tot=pre.reduce((a,s)=>a+s.n,0),don=pre.reduce((a,s)=>a+s.d,0),f=tot?don/tot:0;return {f,shown:Math.max(1,Math.min(n,Math.round(f*n)))}}
+function yHome(j,ds,ph,cur){const kit=yKit(),k=YKITS[kit],pr=yProgress(j,ds,cur),n=Math.max(1,G.cities.length);
+  const heroCity=cur?cityById(cur.city):(ph==='after'?G.cities[G.cities.length-1]:G.cities[0]),pct=Math.round(pr.shown/n*100);
+  const order=j.stages.map(s=>s.id),ni=order.indexOf(j.now);
+  return '<section class="ymap" style="--ya:'+k.accent+';--ysea:'+k.sea+'"><svg viewBox="0 0 390 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+yMapSvg(G.cities,pr.shown,kit,T().name||T().dest||'trip')+'</svg>'+
+   '<div class="ymt"><span class="eyebrow">'+(cur?'Today, day '+(cur.i+1):ph==='after'?'Last stop':'First stop')+'</span><span class="big">'+esc(heroCity?heroCity.name:T().dest)+'</span><span class="small">'+esc(cur?fd(cur.date):ph==='after'?'Trip complete':fd(T().start))+'</span><span class="ymchip bloom"><svg width="28" height="28" viewBox="-15 -15 30 30" aria-hidden="true">'+YPLANT[k.plant]+'</svg><span><b>'+Math.round(pr.f*100)+'%</b> in bloom</span></span></div>'+
+   '<span class="ymchip pct">Map <b>'+pct+'%</b> clear</span></section>'+
+   '<nav class="trail ystamps" aria-label="Your trip, step by step"><ol>'+j.stages.map((s,i)=>{const past=i<ni||(i<3&&s.complete&&i!==ni),now=i===ni,state=now?'now':past?'done':'todo';
+     const sub=now?(s.n?s.d+' of '+s.n:'Now'):past?'Done':(i<3&&s.n?s.d+' of '+s.n:'Later');
+     return '<li class="'+state+'"><button data-a="stage" data-v="'+s.id+'"'+(now?' aria-current="step"':'')+' aria-label="'+esc(s.name+': '+(now?'you are here, ':'')+sub)+'"><span class="st" aria-hidden="true"'+(String(s.short||s.name).length>6?' style="font-size:.5rem;letter-spacing:.02em"':'')+'>'+esc(s.short||s.name)+'</span><span class="ws">'+esc(sub)+'</span></button></li>'}).join('')+'</ol></nav>'}
+{const _vh2=vHome;vHome=function(){const h=_vh2.apply(this,arguments);if(!YMAP_ON||isFest()||!G.cities.length)return h;
+  const at='<div class="stack" style="margin-top:14px">',i=h.indexOf(at);if(i<0)return h;
+  try{const {ds,ph,cur}=dayPrep();return yHome(journey(),ds,ph,cur)+h.slice(i)}catch(e){return h}}}
 
 if(famParse()){famBoot()}else{
 if(!/^#(join|trip)-/i.test(location.hash||''))entryInit();
