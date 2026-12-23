@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Yonder dashboard</title>
+<meta name="theme-color" content="#ecf0ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700&display=swap">
+<style>
+/* Layout: one reading column with two tabs, Messages (newest first, filters on top) and Guests (invite form, then one card per person). Yonder's own palette. */
+:root{
+  --bg:#ecf0ec; --card:#fafbf8; --card2:#f2f4f0; --ink:#1c2420; --muted:#5b6660; --line:#d9dfda;
+  --b:#2c6a50; --b-soft:#dfece4; --b-ink:#fff; --a:#c4374a; --a-soft:#f8e3e6; --warn:#8a5200; --warn-soft:#f6ead6;
+  --display:"Bricolage Grotesque","Inter",system-ui,sans-serif; --body:"Inter",system-ui,-apple-system,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111613; --card:#1a211d; --card2:#212924; --ink:#e7ede9; --muted:#9aa69f; --line:#2e3833;
+  --b:#6cc19a; --b-soft:#1f3329; --b-ink:#0b1a12; --a:#ec6f80; --a-soft:#3a1d22; --warn:#e5b25c; --warn-soft:#33281a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111613; --card:#1a211d; --card2:#212924; --ink:#e7ede9; --muted:#9aa69f; --line:#2e3833;
+  --b:#6cc19a; --b-soft:#1f3329; --b-ink:#0b1a12; --a:#ec6f80; --a-soft:#3a1d22; --warn:#e5b25c; --warn-soft:#33281a; color-scheme:dark}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
+.wrap{max-width:720px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font:700 1.6rem/1.1 var(--display);margin:0;flex:1;text-wrap:balance}
+a,button,input,select,textarea,label,summary{touch-action:manipulation}
+.who{font-size:.85rem;color:var(--muted)}
+button{font:600 .95rem var(--body);min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--b);border-color:var(--b);color:var(--b-ink)}
+button.sm{min-height:36px;padding:0 12px;font-size:.85rem}
+button.danger{color:var(--a)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.seg{display:flex;gap:4px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:3px;overflow-x:auto}
+.seg button{border:0;background:transparent;min-height:38px;flex:1;white-space:nowrap;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.list{display:flex;flex-direction:column;gap:10px}
+.msg.done{opacity:.62}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--b-soft);color:var(--b)}
+.chip.problem{background:var(--a-soft);color:var(--a)}
+.chip.question{background:var(--warn-soft);color:var(--warn)}
+.when{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:auto}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:600;user-select:all;overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+code{font-size:.9rem;background:var(--card2);padding:2px 6px;border-radius:6px;user-select:all;overflow-wrap:anywhere}
+ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.empty{text-align:center;padding:32px 16px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);border-bottom:3px solid transparent;padding:0 14px;margin-bottom:-1px}
+.tabs button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--b)}
+h2{font:700 1.15rem/1.2 var(--display);margin:0}
+label{font-weight:600;font-size:.9rem}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text]{flex:1 1 220px;min-width:0;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 1rem var(--body)}
+input[type=text]:focus{outline:2px solid transparent;border-color:var(--b);box-shadow:0 0 0 3px var(--b-soft)}
+.gcode{font:700 1.5rem/1 var(--display);letter-spacing:.12em;font-variant-numeric:tabular-nums;user-select:all}
+.fresh{border-color:var(--b);background:var(--b-soft)}
+.invite{white-space:pre-wrap;margin:0;padding:10px 12px;border-radius:10px;background:var(--card);border:1px dashed var(--line);font-size:.9rem;user-select:all;overflow-wrap:anywhere}
+.person.off{opacity:.7}
+.chip.off{background:var(--card2);color:var(--muted)}
+.fresh .chip{background:var(--card)}
+.phones{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.phones li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.9rem}
+.phones li span{flex:1;min-width:0}
+.err{color:var(--a);font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Yonder dashboard</h1><span class="who" id="who"></span><button class="sm" id="out" hidden>Sign out</button></header>
+  <p class="muted" id="status" role="status">Loading…</p>
+
+  <section class="card" id="signin" hidden>
+    <p style="margin:0">Messages people send from <b>Ideas &amp; help</b> in Yonder arrive here, and you make the guest codes that let people in. Only you can see this page.</p>
+    <div><button class="pri" id="google">Sign in with Google</button></div>
+  </section>
+
+  <section class="card" id="notyet" hidden>
+    <p style="margin:0"><b>This dashboard is private.</b> If it is yours, add your account in Firebase once:</p>
+    <ol class="small">
+      <li>Open <b>console.firebase.google.com</b>, choose the <b>yonder</b> project, then <b>Firestore Database</b>.</li>
+      <li>Click <b>Start collection</b> (or <b>+ Add collection</b>) and name it <code>admins</code>.</li>
+      <li>For <b>Document ID</b>, paste <code id="myid"></code> <button class="sm" id="copyid">Copy</button></li>
+      <li>Add any field, for example <code>name</code> with the value <code>me</code>, then <b>Save</b>.</li>
+      <li>Come back here and reload the page.</li>
+    </ol>
+  </section>
+
+  <nav class="tabs" id="tabs" hidden aria-label="Sections">
+    <button data-tab="box" aria-pressed="true">Messages</button><button data-tab="guests" aria-pressed="false">Guests</button>
+  </nav>
+
+  <section id="guests" hidden>
+    <form class="card" id="newcode" novalidate>
+      <h2>Invite someone</h2>
+      <p class="muted small" style="margin:0">Make a code for each person. They type it once on each phone they use. You can switch a code off at any time, and only that person is locked out.</p>
+      <label for="gname">Who is it for?</label>
+      <div class="row"><input type="text" id="gname" maxlength="60" placeholder="For example, Mum" autocomplete="off"><button class="pri" type="submit" id="gmake">Make a code</button></div>
+      <p class="small" id="gnote" role="status" style="margin:0"></p>
+    </form>
+    <div class="list" id="glist" style="margin-top:16px"></div>
+  </section>
+
+  <section id="box" hidden>
+    <div class="seg" role="group" aria-label="Show">
+      <button data-f="new" aria-pressed="true">New</button><button data-f="all" aria-pressed="false">All</button><button data-f="done" aria-pressed="false">Done</button>
+    </div>
+    <div class="list" id="list" style="margin-top:12px"></div>
+  </section>
+</div>
+<script type="module">
+const CFG = {
+  apiKey: 'AIzaSyDz2phKdDVguB9glkJI20seNJCd6-hY2PA',
+  authDomain: 'yonder-b82f5.firebaseapp.com',
+  projectId: 'yonder-b82f5',
+  storageBucket: 'yonder-b82f5.firebasestorage.app',
+  messagingSenderId: '118070466844',
+  appId: '1:118070466844:web:a79ea4d8ff2437692202d9'
+};
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const $ = id => document.getElementById(id);
+const status = t => { $('status').textContent = t; $('status').hidden = !t; };
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const emu = local && /[?&]emu=1\b/.test(location.search);
+
+let A, Au, F;
+try {
+  [A, Au, F] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]);
+} catch (e) { status('Could not load. Check your connection and reload the page.'); throw e; }
+
+/* A separate sign-in from the Yonder app in this browser, so signing in here never replaces the app's. */
+const app = A.initializeApp(CFG, 'inbox');
+const auth = Au.getAuth(app), db = F.getFirestore(app);
+if (emu) { Au.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+
+let filter = 'new', items = [], unsub = null, confirmId = null;
+let tab = 'box', codes = [], guests = [], gsubs = [], gconfirm = null, fresh = null, admin = false;
+try { if (localStorage.getItem('yonder.dash.tab') === 'guests') tab = 'guests'; } catch (e) {}
+const SITE = location.origin + location.pathname.replace(/[^/]*$/, '');
+
+$('google').onclick = async () => {
+  status('Signing in…');
+  try {
+    if (emu && /[?&]anon=1\b/.test(location.search)) await Au.signInAnonymously(auth);
+    else await Au.signInWithPopup(auth, new Au.GoogleAuthProvider());
+  } catch (e) {
+    status(e && e.code === 'auth/popup-closed-by-user' ? '' : e && e.code === 'auth/operation-not-allowed'
+      ? 'Google sign-in is switched off in Firebase. Switch it on under Authentication, Sign-in method.'
+      : 'Sign-in did not finish. Try again.');
+  }
+};
+$('out').onclick = () => Au.signOut(auth);
+$('copyid').onclick = async () => {
+  try { await navigator.clipboard.writeText($('myid').textContent); $('copyid').textContent = 'Copied'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('myid')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+};
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+  filter = b.dataset.f;
+  document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  draw();
+});
+
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  try { localStorage.setItem('yonder.dash.tab', tab); } catch (e) {}
+  showTab();
+});
+function showTab() {
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tab === tab)));
+  $('box').hidden = tab !== 'box'; $('guests').hidden = tab !== 'guests';
+}
+
+Au.onAuthStateChanged(auth, u => {
+  if (unsub) { unsub(); unsub = null; }
+  gsubs.splice(0).forEach(f => f()); admin = false; fresh = null;
+  ['signin', 'notyet', 'box', 'guests', 'tabs'].forEach(id => $(id).hidden = true);
+  $('out').hidden = !u;
+  $('who').textContent = u ? (u.email || 'Signed in') : '';
+  if (!u) { status(''); $('signin').hidden = false; return; }
+  status('Loading messages…');
+  const q = F.query(F.collection(db, 'fb'), F.orderBy('at', 'desc'), F.limit(500));
+  unsub = F.onSnapshot(q, snap => {
+    items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    status('');
+    if (!admin) { admin = true; $('tabs').hidden = false; showTab(); watchGuests(); }
+    draw();
+  }, err => {
+    if (err.code === 'permission-denied') { status(''); $('myid').textContent = u.uid; $('notyet').hidden = false; }
+    else status('Messages could not be loaded. Reload the page to try again.');
+  });
+});
+
+/* ---------- guests ---------- */
+function watchGuests() {
+  const bad = () => { $('glist').replaceChildren(el('p', 'card err', 'The guest list could not be loaded. Reload the page to try again.')); };
+  gsubs.push(F.onSnapshot(F.query(F.collection(db, 'codes'), F.orderBy('at', 'desc')), s => { codes = s.docs.map(d => ({ id: d.id, ...d.data() })); drawGuests(); }, bad));
+  gsubs.push(F.onSnapshot(F.collection(db, 'guests'), s => { guests = s.docs.map(d => ({ id: d.id, ...d.data() })); drawGuests(); }, bad));
+}
+const ALPH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function makeCode() { const a = new Uint32Array(8); crypto.getRandomValues(a); return Array.from(a, x => ALPH[x % ALPH.length]).join(''); }
+const show = c => c.slice(0, 4) + '-' + c.slice(4);
+const inviteText = c => `You're invited to Yonder, the trip planner. Open this link on your phone: ${SITE}#guest-${c}\nIf it asks for a guest code, type ${show(c)}.`;
+function gnote(t, err) { $('gnote').textContent = t || ''; $('gnote').className = 'small' + (err ? ' err' : ''); }
+$('gname').oninput = () => { if ($('gnote').classList.contains('err')) gnote(''); };
+$('newcode').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('gname').value.trim().replace(/\s+/g, ' ');
+  if (!name) { gnote('Type who the code is for, such as Mum or Sam.', true); $('gname').focus(); return; }
+  $('gmake').disabled = true; gnote('Making a code…');
+  try {
+    let c = makeCode();
+    for (let i = 0; i < 3 && (await F.getDoc(F.doc(db, 'codes', c))).exists(); i++) c = makeCode();
+    await F.setDoc(F.doc(db, 'codes', c), { name: name.slice(0, 60), on: true, at: F.serverTimestamp() });
+    fresh = c; $('gname').value = ''; gnote(''); drawGuests();
+  } catch (err) { gnote('The code was not made. Check your connection and try again.', true); }
+  $('gmake').disabled = false;
+};
+async function copy(text, b) {
+  const was = b.textContent;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+  catch (e) { b.textContent = 'Select the text above to copy it'; }
+  setTimeout(() => { b.textContent = was; }, 2500);
+}
+function phoneWord(n) { return n === 1 ? '1 phone' : n + ' phones'; }
+function drawGuests() {
+  const list = $('glist'); list.replaceChildren();
+  if (!codes.length) {
+    list.append(el('p', 'card empty muted', 'No codes yet. Make one for yourself first, so your own phone can open Yonder, then one for each person you invite.'));
+    return;
+  }
+  for (const c of codes) {
+    const mine = guests.filter(g => g.code === c.id).sort((a, b) => (a.at && b.at ? a.at.toMillis() - b.at.toMillis() : 0));
+    const card = el('article', 'card person' + (c.on ? '' : ' off') + (fresh === c.id ? ' fresh' : ''));
+    const top = el('div', 'top');
+    top.append(el('h2', null, c.name || 'Guest'), el('span', 'chip' + (c.on ? '' : ' off'), c.on ? 'On' : 'Off'));
+    const t = c.at && c.at.toDate ? c.at.toDate() : null;
+    top.append(el('span', 'when', t ? 'Made ' + fmt.format(t) : 'Just now'));
+    card.append(top);
+    const codeRow = el('div', 'row'); codeRow.style.alignItems = 'center';
+    codeRow.append(el('span', 'gcode', show(c.id)));
+    card.append(codeRow);
+    if (fresh === c.id) {
+      card.append(el('p', 'small', 'Send this to ' + (c.name || 'them') + '. The link fills the code in for them.'));
+      card.append(el('p', 'invite', inviteText(c.id)));
+    }
+    if (!mine.length) card.append(el('p', 'small muted', c.on ? 'Not used yet.' : 'Not used.'));
+    else {
+      card.append(el('p', 'small', 'Used on ' + phoneWord(mine.length) + ':'));
+      const ul = el('ul', 'phones');
+      for (const g of mine) {
+        const li = el('li'), gt = g.at && g.at.toDate ? g.at.toDate() : null;
+        li.append(el('span', null, (g.dev || 'A phone') + ', joined ' + (gt ? fmt.format(gt) : 'just now')));
+        if (gconfirm === 'p:' + g.id) li.append(el('span', 'small', 'Remove this phone?'),
+          btn('Remove', 'danger', () => { gconfirm = null; F.deleteDoc(F.doc(db, 'guests', g.id)).catch(() => status('That phone could not be removed. Try again.')); }),
+          btn('Keep', '', () => { gconfirm = null; drawGuests(); }));
+        else li.append(btn('Remove', 'danger', () => { gconfirm = 'p:' + g.id; drawGuests(); }));
+        ul.append(li);
+      }
+      card.append(ul);
+    }
+    const acts = el('div', 'acts');
+    const cp = btn('Copy invite', fresh === c.id ? 'pri' : '', () => copy(inviteText(c.id), cp));
+    acts.append(cp);
+    acts.append(btn(c.on ? 'Switch off' : 'Switch on', '', () => F.updateDoc(F.doc(db, 'codes', c.id), { on: !c.on }).catch(() => status('That change did not save. Try again.'))));
+    if (gconfirm === 'c:' + c.id) {
+      acts.append(el('span', 'small', 'Delete ' + (c.name || 'this') + '\u2019s code for good?' + (mine.length ? ' Their ' + phoneWord(mine.length) + ' will be locked out.' : '')),
+        btn('Delete', 'danger', async () => {
+          gconfirm = null; if (fresh === c.id) fresh = null;
+          try { await Promise.all(mine.map(g => F.deleteDoc(F.doc(db, 'guests', g.id)))); await F.deleteDoc(F.doc(db, 'codes', c.id)); }
+          catch (e) { status('That code could not be deleted. Try again.'); }
+        }),
+        btn('Keep', '', () => { gconfirm = null; drawGuests(); }));
+    } else acts.append(btn('Delete', 'danger', () => { gconfirm = 'c:' + c.id; drawGuests(); }));
+    card.append(acts);
+    list.append(card);
+  }
+}
+
+const KIND = { idea: 'Idea', problem: 'Problem', question: 'Question' };
+const fmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(text, cls, fn) { const b = el('button', 'sm' + (cls ? ' ' + cls : ''), text); b.onclick = fn; return b; }
+
+function draw() {
+  const list = $('list'); list.replaceChildren();
+  const shown = items.filter(m => filter === 'all' || (filter === 'done' ? m.done : !m.done));
+  const nNew = items.filter(m => !m.done).length;
+  document.title = nNew ? `(${nNew}) Yonder dashboard` : 'Yonder dashboard';
+  document.querySelector('[data-tab="box"]').textContent = nNew ? `Messages (${nNew})` : 'Messages';
+  document.querySelector('[data-f="new"]').textContent = nNew ? `New (${nNew})` : 'New';
+  if (!shown.length) {
+    list.append(el('p', 'card empty muted', filter === 'new' ? 'Nothing new. Messages sent from Ideas & help appear here as they arrive.' : filter === 'done' ? 'Nothing marked done yet.' : 'No messages yet.'));
+    return;
+  }
+  for (const m of shown) {
+    const c = el('article', 'card msg' + (m.done ? ' done' : ''));
+    const top = el('div', 'top');
+    top.append(el('span', 'chip ' + (KIND[m.kind] ? m.kind : ''), KIND[m.kind] || 'Message'));
+    const t = m.at && m.at.toDate ? m.at.toDate() : null;
+    top.append(el('span', 'when', t ? fmt.format(t) : 'Just now'));
+    c.append(top, el('p', 'body', m.msg || ''));
+    const meta = el('div', 'meta');
+    if (m.contact) { const s = el('span', null, 'Reply to '); s.append(el('b', null, m.contact)); meta.append(s); }
+    else meta.append(el('span', null, 'No reply details given'));
+    if (m.dev) meta.append(el('span', null, m.dev));
+    if (m.ver) meta.append(el('span', null, m.ver));
+    c.append(meta);
+    const acts = el('div', 'acts');
+    acts.append(btn(m.done ? 'Move back to new' : 'Mark done', m.done ? '' : 'pri', () => F.updateDoc(F.doc(db, 'fb', m.id), { done: !m.done }).catch(() => status('That change did not save. Try again.'))));
+    if (confirmId === m.id) {
+      acts.append(el('span', 'small', 'Delete for good?'),
+        btn('Delete', 'danger', () => { confirmId = null; F.deleteDoc(F.doc(db, 'fb', m.id)).catch(() => status('That message could not be deleted. Try again.')); }),
+        btn('Keep', '', () => { confirmId = null; draw(); }));
+    } else acts.append(btn('Delete', 'danger', () => { confirmId = m.id; draw(); }));
+    c.append(acts);
+    list.append(c);
+  }
+}
+</script>
+</body>
+</html>
