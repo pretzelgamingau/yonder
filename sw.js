@@ -2,8 +2,8 @@
    The page: fetched fresh when online, the last copy when offline.
    The Firebase code: kept once fetched (its address names its version).
    The database itself is not touched here; Firebase handles that. */
-const CACHE = 'yonder-v1';
-const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'yonder-v5';
+const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'fonts/bricolage.woff2', 'fonts/inter.woff2', 'art/road.webp', 'art/dream.webp', 'art/book.webp', 'art/ready.webp', 'art/go.webp', 'art/mem.webp', 'art/eve.webp', 'art/go-east.webp'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -31,10 +31,16 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => {
-      const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy));
+    /* A weak signal is worse than none: after 4 seconds the last copy opens, and the new one is kept for next time. */
+    const isApp = /\/(index\.html)?$/.test(url.pathname);
+    const net = fetch(req).then(res => {
+      if (res.ok && isApp) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); }
       return res;
-    }).catch(() => caches.match('index.html')));
+    });
+    const kept = () => caches.match(isApp ? 'index.html' : req);
+    e.respondWith(Promise.race([net, new Promise(r => setTimeout(r, 4000))])
+      .then(res => res || kept().then(k => k || net)).catch(() => kept().then(k => k || Response.error())));
+    e.waitUntil(net.catch(() => {}));
     return;
   }
 

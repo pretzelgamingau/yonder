@@ -1,0 +1,89 @@
+<!doctype html><html lang="en-AU"><head><meta name="robots" content="noindex"><script>if(location.hostname==="goyonder.page")try{if(localStorage.getItem("yonder.guest")!=="1")location.replace("./")}catch(e){location.replace("./")}</script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Yonder: plan the trip together, run it from your phone</title>
+<meta name="description" content="A trip planner for friends and families. Decide together, run each day with no signal, and keep the trip afterwards.">
+<meta property="og:title" content="Yonder"><meta property="og:description" content="Get the trip out of the group chat. A trip planner for friends and families.">
+<meta name="theme-color" content="#ecf0ec" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111613" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon-192.png"><link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="art/road.webp" as="image" type="image/webp" fetchpriority="high">
+<style>
+@font-face{font-family:Bricolage;src:url(fonts/bricolage.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* the app's own colours: green is the world, red is the button */
+:root{--bg:#ecf0ec;--ink:#1c2420;--muted:#5b6660;--b:#2c6a50;--a:#c4374a;--a-ink:#fff;--hair:rgba(28,36,32,.14);--dim:1;--m:20px;--disp:Bricolage,Inter,system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#111613;--ink:#e6ece4;--muted:#afc1ba;--b:#b0dbca;--a:#ec6f80;--a-ink:#1a0b0e;--hair:rgba(230,236,228,.16);--dim:.82;color-scheme:dark}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.5 Inter,system-ui,sans-serif;letter-spacing:-.004em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3{font-family:var(--disp);font-weight:750;letter-spacing:-.026em;line-height:1.05;margin:0;text-wrap:balance}h2{font-size:clamp(2.125rem,4.4vw,3.25rem)}h3{font-size:1.375rem;line-height:1.2;letter-spacing:-.02em}
+p{margin:0;text-wrap:pretty}a{color:var(--b);text-underline-offset:3px}:focus-visible{outline:2.5px solid var(--b);outline-offset:3px;border-radius:6px}
+.in{max-width:1120px;margin:0 auto;padding:0 max(var(--m),env(safe-area-inset-right)) 0 max(var(--m),env(safe-area-inset-left))}
+.top{display:flex;align-items:center;gap:4px 24px;padding-top:max(8px,env(safe-area-inset-top))}.name{font:750 1.375rem/1 var(--disp);letter-spacing:-.025em;margin-right:auto;min-height:44px;display:flex;align-items:center}
+.top a{min-height:44px;display:inline-flex;align-items:center;font-weight:600;text-decoration:none}.top a:hover{text-decoration:underline}
+/* the first screen: a few words, one button, and the road */
+.first>.in{position:relative;z-index:1}.first h1{font-size:clamp(2.875rem,6.6vw,5.5rem);line-height:.98;letter-spacing:-.035em;max-width:9.5em;padding-top:clamp(20px,4.4vw,60px)}
+.lede{font-size:clamp(1.1875rem,1.7vw,1.375rem);line-height:1.42;color:var(--muted);max-width:27em;margin-top:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:12px 30px;border-radius:999px;background:var(--a);color:var(--a-ink);font-weight:600;font-size:1.0625rem;text-decoration:none}.btn{box-shadow:0 4px 0 #8f2233}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8f2233}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:24px}.go p{color:var(--muted);font-size:.9375rem;max-width:21em}
+img{display:block;width:100%;height:auto;object-fit:cover;filter:brightness(var(--dim))}
+.road{margin-top:-6px;-webkit-mask-image:linear-gradient(transparent,#0e1a15 16%,#0e1a15 84%,transparent);mask-image:linear-gradient(transparent,#0e1a15 16%,#0e1a15 84%,transparent)}.road img{height:clamp(330px,50vh,440px);object-position:26% 50%}
+/* three parts of one trip */
+.part{margin-top:56px}.part img{aspect-ratio:1;max-height:86vh;-webkit-mask-image:linear-gradient(transparent,#0e1a15 12%,#0e1a15 84%,transparent);mask-image:linear-gradient(transparent,#0e1a15 12%,#0e1a15 84%,transparent)}
+.words{padding:0 var(--m);margin-top:-4px}.words p{margin-top:12px;max-width:30em}.words p+p{color:var(--muted)}
+/* the app itself, four screens */
+.fine{font-size:.9375rem;color:var(--muted)}.app{padding-top:40px}.phones{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x proximity;padding:20px max(var(--m),calc((100vw - 1040px)/2)) 12px;scrollbar-width:none}.phones::-webkit-scrollbar{display:none}.phones figure{margin:0;flex:0 0 min(66vw,240px);scroll-snap-align:center}.phones img{border-radius:28px;box-shadow:0 0 0 1px var(--hair),0 24px 48px -28px rgba(14,26,21,.5);filter:none}.phones figcaption{margin-top:14px;font-weight:600}.phones figcaption span{display:block;font-weight:400;color:var(--muted);font-size:.9375rem;line-height:1.4}
+/* the world: one deep green table, like the one in the film */
+.world{margin-top:88px;padding:56px 0 48px;background:radial-gradient(120% 90% at 50% 0,#2f7558,#1c4a38 62%,#143528);color:#f4f8f4}.world h2{max-width:12em}.world p{margin-top:12px;max-width:32em;color:#d5e5dc}
+.grow{list-style:none;margin:20px 0 0;padding:0 max(var(--m),calc((100vw - 1120px)/2 + var(--m)));display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}.grow::-webkit-scrollbar{display:none}.grow li{flex:1 0 min(62vw,210px);scroll-snap-align:center;text-align:center}.grow img{filter:none;aspect-ratio:9/8;object-fit:contain}.grow b{display:block;font-weight:600}.grow span{display:block;color:#d5e5dc;font-size:.9375rem;line-height:1.35;padding:0 8px}
+/* price and questions: words and hairlines */
+.sec{padding-top:88px}.sec>.in>p{margin-top:12px;color:var(--muted);max-width:34em}
+.ways{margin-top:28px;display:grid}.ways>div{padding:22px 0;border-top:1px solid var(--hair)}.ways p{margin-top:6px;max-width:36em}.ways p+p{color:var(--muted);font-size:.9375rem}
+.qs{margin-top:20px;border-bottom:1px solid var(--hair);max-width:46rem}.qs details{border-top:1px solid var(--hair)}.qs summary{cursor:pointer;min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;font-weight:600;list-style:none}.qs summary::-webkit-details-marker{display:none}.qs summary::after{content:"";flex:none;width:9px;height:9px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-5px 4px 0 0}.qs [open] summary::after{transform:rotate(-135deg);margin-top:5px}.qs details p{padding:0 28px 20px 0;color:var(--muted);max-width:40em}
+footer{margin-top:72px;padding-bottom:max(40px,env(safe-area-inset-bottom))}footer .in{display:grid;gap:12px}footer nav{display:flex;flex-wrap:wrap;gap:0 24px}footer nav a{min-height:44px;display:inline-flex;align-items:center;font-weight:600;text-decoration:none}footer p{color:var(--muted);font-size:.9375rem;max-width:44em}
+@media (max-width:359px){.first h1{font-size:2.5rem}.top{gap:0 14px}}
+@media (min-width:860px){:root{--m:40px}
+ .road{margin-top:8px}.road img{height:clamp(420px,46vw,820px);object-position:50% 62%}
+ .part{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:center;margin-top:88px}.part img{height:min(50vw,680px);max-height:none;aspect-ratio:auto;-webkit-mask-image:linear-gradient(90deg,#0e1a15 74%,transparent),linear-gradient(transparent,#0e1a15 9%,#0e1a15 91%,transparent);mask-image:linear-gradient(90deg,#0e1a15 74%,transparent),linear-gradient(transparent,#0e1a15 9%,#0e1a15 91%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+ .part.flip img{order:2;-webkit-mask-image:linear-gradient(270deg,#0e1a15 74%,transparent),linear-gradient(transparent,#0e1a15 9%,#0e1a15 91%,transparent);mask-image:linear-gradient(270deg,#0e1a15 74%,transparent),linear-gradient(transparent,#0e1a15 9%,#0e1a15 91%,transparent)}
+ .part.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}.words{margin:0;padding:0 max(40px,calc((100vw - 1040px)/2)) 0 32px;max-width:none}.part.flip .words{padding:0 32px 0 max(40px,calc((100vw - 1040px)/2))}.words p{font-size:1.1875rem}
+ .sec{padding-top:128px}.ways{grid-template-columns:repeat(3,1fr);gap:0 40px;margin-top:40px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header class="first"><div class="in"><div class="top"><span class="name">Yonder</span><a href="#price">Price</a><a href="#questions">Questions</a></div>
+<h1>Get the trip out of the group chat</h1>
+<p class="lede">Decide together, run each day from your phone, and keep it all once you are home.</p>
+<div class="go"><a class="btn" href="./">Open Yonder</a><p>Invite-only for now, so you need a guest code from someone who has one. No code? Ask us for one at <mark>[contact email]</mark>.</p></div></div>
+<div class="road"><picture><source media="(min-width:860px)" srcset="art/road-w.webp" width="1800" height="900"><img src="art/road.webp" width="1200" height="1200" alt="Four little clay friends look out over a sea of islands, with hot-air balloons and a plane overhead" fetchpriority="high" decoding="async"></picture></div></header>
+<main>
+<section class="app" aria-label="Four screens from the app"><div class="phones" tabindex="0" role="group" aria-label="Screens from the app, scroll sideways">
+<figure><img src="art/app-home.webp" width="640" height="1385" alt="Home, 38 days before a trip: the island of Tokyo in the sea with four travellers beside it, the words 38 days to go, and one button" loading="lazy" decoding="async"><figcaption>One next step<span>It always knows what matters now</span></figcaption></figure>
+<figure><img src="art/app-deck.webp" width="640" height="1385" alt="A postcard of a theme park with three buttons: not for me, maybe, want to" loading="lazy" decoding="async"><figcaption>Everyone votes<span>A tap each, no group chat</span></figcaption></figure>
+<figure><img src="art/app-now.webp" width="640" height="1385" alt="Now, on day five in Kyoto: time to go, tea ceremony at 15:00, booking reference and directions" loading="lazy" decoding="async"><figcaption>Now<span>When to leave, and the number they ask for</span></figcaption></figure>
+<figure><img src="art/app-shelf.webp" width="640" height="1385" alt="A shelf of souvenirs, such as postcards, tickets and a tiny bullet train, each named for a part of the trip that is sorted" loading="lazy" decoding="async"><figcaption>The shelf<span>Sort something real, and a souvenir arrives</span></figcaption></figure></div></section>
+<section class="world" aria-labelledby="w-h"><div class="in"><h2 id="w-h">Fill in the trip and watch it grow</h2><p>Every place you are going is an island. Add how you get there, a bed for each night and something to do, and it fills with trees, houses and lanterns. Real milestones earn small souvenirs for your shelf.</p></div>
+<ol class="grow" tabindex="0" aria-label="One island, five stages, scroll sideways"><li><img src="art/isl-east-0.webp" width="720" height="640" alt="A bare sandy island with a small red flag" loading="lazy" decoding="async"><b>A flag in the sand</b><span>You added Kyoto</span></li><li><img src="art/isl-east-1.webp" width="720" height="640" alt="The island with grass, a path and trees" loading="lazy" decoding="async"><b>First green</b><span>You know how you get there</span></li><li><img src="art/isl-east-2.webp" width="720" height="640" alt="The island with houses and a garden" loading="lazy" decoding="async"><b>Houses go up</b><span>Every night has a bed</span></li><li><img src="art/isl-east-3.webp" width="720" height="640" alt="The island with a tall pagoda, a red gate and cherry trees" loading="lazy" decoding="async"><b>The landmark</b><span>Each day has a plan</span></li><li><img src="art/isl-east-4.webp" width="720" height="640" alt="The finished island with strings of lanterns and a hot-air balloon" loading="lazy" decoding="async"><b>Lanterns on</b><span>Kyoto is ready</span></li></ol></section>
+<section class="part"><img src="art/dream.webp" width="1200" height="1200" alt="The four friends on a planning table, looking up at an island that rises out of a phone" loading="lazy" decoding="async">
+<div class="words"><h2>Before, everyone gets a say</h2><p>Go through postcards of places together and vote. What wins gets a day.</p><p>Everyone joins with a link and picks their name. Flights, stays and booking numbers live in one place.</p></div></section>
+<section class="part flip"><img src="art/go.webp" width="1200" height="1200" alt="A plane wing over sunset clouds" loading="lazy" decoding="async">
+<div class="words"><h2>During, the plan bends</h2><p>See what is on now and when to leave. If it rains or you run late, the day is refitted around your bookings.</p><p>The plan, addresses and phrases open with no signal.</p></div></section>
+<section class="part"><img src="art/mem.webp" width="1200" height="1200" alt="The four friends hug under blossom and lanterns, with photos of the trip on a string" loading="lazy" decoding="async">
+<div class="words"><h2>After, it is worth keeping</h2><p>One line each at the end of the day is enough. They come back as a film, a poster and a book of your trip.</p><p>Shared costs are added up, so you can see who owes whom.</p></div></section>
+<!-- PRICING -->
+<section class="sec" id="price"><div class="in"><h2>What it costs</h2><p>Planning is free for everyone. When you want more, one of you pays and the whole group gets it. These are planned prices. Nothing is on sale yet. While the app is invite-only, everything is switched on and nobody pays.</p>
+<div class="ways"><div><h3>Free</h3><p>Planning together, votes, bookings, shared costs, your world and its souvenirs, weather, refitting a day and safety. The plan opens with no signal.</p></div>
+<div><h3>Basic, A$5.95 a month</h3><p>The film, poster and book of your trip. For Japan, ready-made routes, rail pass sums and ticket reminders too. Up to 2 trips at once.</p></div>
+<div><h3>Plus, A$9.95 a month</h3><p>Everything in Basic, and the trip assistant: it drafts days, looks things up and reads the bookings you paste. Up to 3 trips.</p></div>
+<div><h3>Premium, A$14.95 a month</h3><p>Everything in Plus with much more help, a more careful planner, and it reads photos of tickets and bookings. Up to 6 trips.</p></div>
+<div><h3>Trip Pass, A$29 once</h3><p>Everything in Premium for one trip, for good. No renewal. You can buy one as a gift too.</p></div></div>
+<p class="fine">Monthly plans start with 7 free days, once per person, and you can stop in the app at any time. The trip assistant’s help has a limit each month, or for the trip on a Trip Pass. We tell you before it runs out, and you choose whether to add more for A$1.49.</p></div></section>
+<!-- /PRICING -->
+<section class="sec" id="questions"><div class="in"><h2>Questions</h2><div class="qs">
+<details open><summary>Do my friends need an account?</summary><p>No account. They do two things: open the link you send, and pick their name. While Yonder is invite-only, each phone also needs a guest code once, which comes from the person who invited you.</p></details>
+<details><summary>Is there an app to install?</summary><p>It runs in the browser on iPhone, Android and computers. Add it to your home screen and it opens like any other app.</p></details>
+<details><summary>What works with no signal?</summary><p>The whole plan, once you have opened the trip on that phone: days, addresses, bookings, phrases and emergency numbers. Sharing changes, live maps and the trip assistant need a connection.</p></details>
+<details><summary>Who can see our trip?</summary><p>People you give the invite code to. If you make a family link, anyone with that link can read a page with each day and where you are staying. Phone numbers stay off it unless you add them, and you can switch the link off. There are no ads. <a href="privacy.html">Privacy</a> has the detail.</p></details>
+<details><summary>What is the trip assistant?</summary><p>It drafts days, suggests places and reads booking emails you paste in. It uses Claude, made by Anthropic. When you ask it something, the parts of your plan it needs are sent to answer you; nothing is sent until you ask. It can be wrong, so check opening hours, prices and rules before you rely on them. Everything else works without it.</p></details>
+<details><summary>Does it book things for me?</summary><p>No. It points you to booking sites and keeps the details once you have booked.</p></details>
+<details><summary>Can I give it to someone?</summary><p>Yes, once plans are on sale. You buy a Trip Pass as a gift in the app and get a code to pass on. It works once, on whichever trip they choose.</p></details>
+<details><summary>Is it in other languages?</summary><p>Not yet. The app is in English for now. It can show phrases and help cards in the language of the place you are visiting.</p></details>
+<details><summary>Can children use it?</summary><p>It is made for adults organising trips. A parent can add a child’s name to the traveller list.</p></details>
+</div></div></section></main>
+<footer><div class="in"><p>Made by <mark>[business name]</mark>, Queensland, Australia. Questions: <mark>[contact email]</mark></p><nav aria-label="More pages"><a href="./">Open Yonder</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="refunds.html">Refunds</a></nav><p>Yonder does not sell travel and is not a travel agent. Prices, opening hours and entry rules change, so check them with the place itself before you go.</p></div></footer>
+</body></html>
