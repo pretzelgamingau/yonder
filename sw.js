@@ -2,7 +2,7 @@
    The page: fetched fresh when online, the last copy when offline.
    The Firebase code: kept once fetched (its address names its version).
    The database itself is not touched here; Firebase handles that. */
-const CACHE = 'yonder-v5';
+const CACHE = 'yonder-v6';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'fonts/bricolage.woff2', 'fonts/inter.woff2', 'art/road.webp', 'art/dream.webp', 'art/book.webp', 'art/ready.webp', 'art/go.webp', 'art/mem.webp', 'art/eve.webp', 'art/go-east.webp'];
 
 self.addEventListener('install', e => {

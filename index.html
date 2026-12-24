@@ -2386,7 +2386,7 @@ input.zcnum{width:4.2em!important;-moz-appearance:textfield;appearance:textfield
 .zscin{display:grid;gap:8px}.zscb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}.zsmv{display:flex}.zsmv .zcb{justify-content:center}.zsmv .zcb[disabled]{opacity:.3;cursor:default}
 .zsstep{display:flex;align-items:center;gap:4px;margin-left:-10px}.zsstep button{all:unset;box-sizing:border-box;cursor:pointer;width:44px;height:44px;border-radius:50%;text-align:center;font:600 1.5rem/44px var(--body);color:var(--b)}.zsstep button:focus-visible{outline:2.5px solid var(--b);outline-offset:-2px}.zsstep b{min-width:4.6em;text-align:center;font-weight:600}
 .zsob .foot{flex-direction:column;gap:8px;margin-top:auto}.zsbtns{display:flex;gap:8px}.zsbtns .btn{flex:1}.zsmiss{margin:0;color:var(--muted);font-size:.9375rem;line-height:1.4}.zsmiss:empty{display:none}.zsmiss.hot{color:var(--ink);font-weight:600}
-.zsob .btn.pri.zswait{background:var(--tint);color:var(--b)}
+.zsob .btn.pri.zswait{background:var(--tint);color:var(--b);box-shadow:0 3px 0 var(--b-low)}
 .zsin{display:inline;min-height:0;min-width:0;padding:12px 0}
 .zsh{margin:0 0 8px;font-size:1.375rem;font-weight:700}
 .zsob .shrow b,.zctrip strong,.shlead h2{overflow-wrap:anywhere}
@@ -2446,7 +2446,7 @@ svg.ph{flex:none}
 .btn.ghost{background:none;color:var(--b);padding-inline:12px;box-shadow:none}
 .btn.danger{background:none;box-shadow:none;color:var(--ink);border:0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--hair)}
 .btn:active{transform:translateY(3px);box-shadow:0 0 0 var(--b-low)}.btn.pri:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 var(--a-low)}.btn.pri.sm:active{transform:translateY(3px)}
-.btn:disabled{opacity:1;color:var(--muted);background:var(--tint);box-shadow:none;transform:none}
+.btn:disabled,.btn.pri:disabled{opacity:1;color:var(--muted);background:var(--tint);box-shadow:none;transform:none}
 :root[data-contrast="more"] .btn:not(.pri):not(.ghost):not(.danger){box-shadow:inset 0 0 0 1.5px var(--b),0 3px 0 var(--b)}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
 .btns{gap:8px}
@@ -12275,7 +12275,7 @@ const GW_S=[
  {id:'postcard',when:'plan',name:'First idea',line:'Somebody wrote down something they wanted to do. That is how trips start.',hint:'Save one thing you want to do.',b:'Add an idea',go:['goideas',''],done:()=>G.ideas.length>0},
  {id:'ticket',when:'plan',name:'First ticket',line:'The first thing is booked, so this trip is really happening.',hint:'Book one journey or one stop.',b:'Open Bookings',go:['tab','book'],done:()=>G.legs.some(l=>l.booked)||Object.values(G.days).some(d=>(d.items||[]).some(i=>i.bk))},
  {id:'plane',when:'plan',name:'There and back',line:'You know how you leave and how you come home. The rest fits in between.',hint:'Add the journey there and the journey home.',b:'Add a journey',go:['tab','travel'],need:()=>!homeTrip()||G.legs.some(l=>l.kind==='flight'),done:w=>w.dated&&w.places.length>0&&w.places.every(p=>p.P.every(x=>x.ok||!(x.k==='home'||x.k==='way'&&x.first)))},
- {id:'train',when:'plan',name:'Every hop',line:'Every move between places has a way to make it.',hint:'Add the journeys between your places.',b:'Add a journey',go:['tab','travel'],need:()=>G.cities.filter(c=>+c.nights>0).length>1,done:w=>w.dated&&w.places.every(p=>p.P.every(x=>x.ok||x.k!=='way'||x.first))},
+ {id:'train',when:'plan',name:'Every hop',line:'Every move between places has a way to make it.',hint:'Add the journeys between your places.',b:'Add a journey',go:['tab','travel'],need:()=>G.cities.filter(c=>+c.nights>0).length>1,done:w=>w.dated&&G.cities.filter(c=>+c.nights>0).length>1&&w.places.every(p=>p.P.every(x=>x.ok||x.k!=='way'||x.first))},
  {id:'key',when:'plan',name:'A bed every night',line:'Wherever the day ends, there is a door with your name on it.',hint:'Add a place to sleep for every night.',b:'Open your stays',go:['tab','stays'],done:w=>w.dated&&w.places.length>0&&w.places.every(p=>p.P.every(x=>x.ok||x.k!=='beds'))},
  {id:'map',when:'plan',name:'First day set',line:'One whole day has enough to do and somewhere to sleep at the end of it.',hint:'Finish one day: a few stops and a bed that night.',b:'Open the plan',go:['tab','days'],done:w=>{const l=days().find(d=>d.last);return Object.keys(w.days).some(k=>w.days[k]==='set'&&!(l&&l.key===k))}},
  {id:'compass',when:'plan',name:'Every day planned',line:'You could wake up anywhere on this trip and know what the day is for.',hint:'Give every full day at least one stop, or leave it free on purpose.',b:'Open the plan',go:['tab','days'],done:w=>w.dated&&w.places.length>0&&w.places.every(p=>p.P.every(x=>x.ok||x.k!=='days'))},
@@ -13181,7 +13181,9 @@ SH.setup=()=>{const t=T(),c=G.cities,k=zsKids(G.crew),st=t.style||{},P_={slow:'S
 feature({id:'zz-setup',actions:{
  obnext:()=>{const o=K.ob,m=zsMiss(OBSTEPS[o.step],o.d),e=document.getElementById('zs-miss');if(m){if(e){e.textContent='';e.classList.add('hot');setTimeout(()=>{e.textContent=m[0]},30)}const f=document.querySelector(m[1]);if(f){f.focus();f.scrollIntoView({block:'center'})}return}
    if(o.one){obFinish(false);return}o.kept=0;if(OBSTEPS[o.step]==='who'&&zsKids(o.d.crew).length&&!o.d.kidset){o.d.kidset=1;const s=o.d.style;if(!s.interests.includes('Kids'))s.interests.push('Kids');if(Math.min(...zsKids(o.d.crew))<10&&s.pace==='balanced')s.pace='slow'}
-   if(o.step<OBSTEPS.length-1)o.step++;zsPage()},
+   if(o.step<OBSTEPS.length-1)o.step++;
+   /* they already named the city: do not ask for it twice */
+   if(OBSTEPS[o.step]==='route'&&!o.d.later&&o.d.cities.length===1&&!o.d.cities[0].name.trim()&&zsDest(o.d.dest).k==='city')o.d.cities[0].name=o.d.dest.trim();zsPage()},
  obback:()=>{const o=K.ob;o.kept=0;if(o.step>1)o.step--;else{zsKeep();if(H.trips.length){A.obcancel();return}o.step=0}zsPage()},
  zsskip:()=>{K.ob.step=OBSTEPS.length-1;zsPage()},
  obcancel:()=>{const o=K.ob;if(o&&!o.one)zsKeep();const kept=o&&!o.one&&o.step>0;K.ob=null;if(!H.cur)K.picker=true;render();if(o&&o.one)openSheet({type:'setup',title:'Trip setup'});else if(kept)toast('Your answers are kept. \u201cPlan a new trip\u201d carries on from here.')},
